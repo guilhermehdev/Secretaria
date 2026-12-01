@@ -9,6 +9,8 @@ Project("{F184B08F-C81C-45F6-A57F-5ABD9991F28F}") = "GeradorOCI.Servico", "Gerad
 EndProject
 Project("{F184B08F-C81C-45F6-A57F-5ABD9991F28F}") = "GeradorOCI.Core", "GeradorOCI.Core\GeradorOCI.Core.vbproj", "{E4653154-D90B-4415-8C49-9DB4473AC2AF}"
 EndProject
+Project("{F184B08F-C81C-45F6-A57F-5ABD9991F28F}") = "SecretariaUpdater", "SecretariaUpdater\SecretariaUpdater.vbproj", "{5E45DC99-04E2-4C07-86B7-5FD84FA42534}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -41,6 +43,14 @@ Global
 		{E4653154-D90B-4415-8C49-9DB4473AC2AF}.Release|Any CPU.Build.0 = Release|Any CPU
 		{E4653154-D90B-4415-8C49-9DB4473AC2AF}.Release|x86.ActiveCfg = Release|Any CPU
 		{E4653154-D90B-4415-8C49-9DB4473AC2AF}.Release|x86.Build.0 = Release|Any CPU
+		{5E45DC99-04E2-4C07-86B7-5FD84FA42534}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5E45DC99-04E2-4C07-86B7-5FD84FA42534}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5E45DC99-04E2-4C07-86B7-5FD84FA42534}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5E45DC99-04E2-4C07-86B7-5FD84FA42534}.Debug|x86.Build.0 = Debug|Any CPU
+		{5E45DC99-04E2-4C07-86B7-5FD84FA42534}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5E45DC99-04E2-4C07-86B7-5FD84FA42534}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5E45DC99-04E2-4C07-86B7-5FD84FA42534}.Release|x86.ActiveCfg = Release|Any CPU
+		{5E45DC99-04E2-4C07-86B7-5FD84FA42534}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1939,7 +1939,8 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
         LimparData()
         loadQueueOCI()
 
-        Me.Text = $"Gerenciamento de APACs OCI - Competência {competencia(My.Settings.OCIcompetencia)}"
+        Dim versaoAtual As Version = AtualizacaoPacote.VersaoDoExecutavel(Application.ExecutablePath)
+        Me.Text = $"Gerenciamento de APACs OCI - Competência {competencia(My.Settings.OCIcompetencia)} - v{versaoAtual}"
         ' loadAPACbyUser(idUser)
         lbRestanteAPAC.Text = loadAPACdisp()
 

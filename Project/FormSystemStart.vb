@@ -1,5 +1,72 @@
 ﻿Public Class FormSystemStart
 
+    Private Async Sub FormSystemStart_Shown(sender As Object, e As EventArgs) Handles MyBase.Shown
+        Dim versaoAtual As Version = AtualizacaoPacote.VersaoDoExecutavel(Application.ExecutablePath)
+        Text = $"{Text} - v{versaoAtual}"
+
+        If Environment.GetCommandLineArgs().Contains(AtualizacaoPacote.ArgumentoReabertura, StringComparer.Ordinal) Then Return
+
+        Dim instalacao As String = Application.StartupPath
+        Dim atualizador As String = IO.Path.Combine(instalacao, AtualizacaoPacote.NomeAtualizador)
+        Dim servidor As String = If(My.Settings.server, String.Empty).Trim()
+        If String.IsNullOrWhiteSpace(servidor) Then
+            servidor = If(My.Settings.serverAME, String.Empty).Trim()
+        End If
+
+        If String.IsNullOrWhiteSpace(servidor) OrElse
+            Not IO.File.Exists(atualizador) OrElse
+            Not IO.File.Exists(IO.Path.Combine(instalacao, AtualizacaoPacote.NomeCertificado)) Then Return
+
+        Dim origem As String = $"\\{servidor}\Gerenciador\Atualizacoes\Secretaria"
+        Dim manifesto As AtualizacaoPacote.Manifesto
+        Dim versaoNova As Version
+        Try
+            manifesto = Await Threading.Tasks.Task.Run(Function() AtualizacaoPacote.LerManifesto(IO.Path.Combine(origem, AtualizacaoPacote.NomeManifesto)))
+            versaoNova = manifesto.ObterVersao()
+        Catch ex As Exception
+            Trace.TraceInformation("Consulta de atualização do Secretaria: " & ex.Message)
+            Return
+        End Try
+
+        If IsDisposed OrElse Not Visible OrElse versaoNova.CompareTo(versaoAtual) <= 0 Then Return
+
+        Dim resposta = MessageBox.Show(Me,
+            $"A versão {versaoNova} do Secretaria está disponível. Deseja atualizar agora? O aplicativo será reaberto após a instalação.",
+            "Atualização do Secretaria", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
+        If resposta <> DialogResult.Yes Then Return
+
+        Dim id As Guid = Guid.NewGuid()
+        Dim atualizadorIniciado As Boolean = False
+        Enabled = False
+        UseWaitCursor = True
+        Try
+            Await Threading.Tasks.Task.Run(Sub() AtualizacaoPacote.Preparar(instalacao, origem, id, manifesto))
+            If IsDisposed Then Return
+
+            Using atual = Process.GetCurrentProcess()
+                Using processo = Process.Start(New ProcessStartInfo(atualizador, $"{atual.Id} {id:N}") With {
+                    .WorkingDirectory = instalacao,
+                    .UseShellExecute = False
+                })
+                    If processo Is Nothing Then Throw New IO.IOException("O Windows não iniciou o atualizador.")
+                    atualizadorIniciado = True
+                End Using
+            End Using
+            Close()
+        Catch ex As Exception
+            If Not IsDisposed Then
+                MessageBox.Show(Me, "Não foi possível iniciar a atualização." & vbCrLf & ex.Message,
+                    "Atualização do Secretaria", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End If
+        Finally
+            If Not atualizadorIniciado Then AtualizacaoPacote.LimparPreparacao(AtualizacaoPacote.PastaPreparacao(instalacao, id))
+            If Not IsDisposed Then
+                UseWaitCursor = False
+                Enabled = True
+            End If
+        End Try
+    End Sub
+
     Private Sub btOuvidoria_Click(ByVal sender As System.Object, ByVal e As System.EventArgs) Handles btOuvidoria.Click
         FormLogin.Show()
         FormLogin.system = "EOUVE"
