@@ -162,7 +162,7 @@ Public Class FormLogin
     Private Sub FormLogin_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Try
             If system = "AME" Or system = "NUMAPAC" Then
-                m2.loadComboBox("SELECT * FROM usuarios WHERE ativo=1 ORDER BY nome", cbUsuarios, "nome", "id")
+                m2.loadComboBox("SELECT * FROM usuarios WHERE ativo=1 AND oci_adm=1 ORDER BY nome", cbUsuarios, "nome", "id")
             Else
                 m.loadComboBox("SELECT * FROM usuarios WHERE ativo=1 ORDER BY nome", cbUsuarios, "nome", "id")
             End If
