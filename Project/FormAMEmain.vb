@@ -658,14 +658,17 @@ Public Class FormAMEmain
         End Try
     End Function
 
-    Public Function getDataset(ByVal sql As String, Optional ByVal errorMsg As Boolean = False) As DataTable
+    Public Function getDataset(ByVal sql As String, Optional ByVal errorMsg As Boolean = False,
+                               Optional parametros As MySqlParameter() = Nothing) As DataTable
         Dim dspesquisa As New DataTable
         Try
             connection(True)
-            Dim objcomando As New MySqlCommand(sql, vconexao)
-            Dim dsadapter As New MySqlDataAdapter
-            dsadapter.SelectCommand = objcomando
-            dsadapter.Fill(dspesquisa)
+            Using objcomando As New MySqlCommand(sql, vconexao)
+                If parametros IsNot Nothing Then objcomando.Parameters.AddRange(parametros)
+                Using dsadapter As New MySqlDataAdapter(objcomando)
+                    dsadapter.Fill(dspesquisa)
+                End Using
+            End Using
         Catch ex As Exception
             If errorMsg Then
                 MsgBox($"{ex}{vbCrLf}{sql}")

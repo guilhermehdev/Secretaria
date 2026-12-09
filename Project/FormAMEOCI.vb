@@ -4,6 +4,7 @@ Imports System.Runtime.InteropServices.ComTypes
 Imports System.Text
 Imports ClosedXML.Excel
 Imports System.Threading.Tasks
+Imports MySql.Data.MySqlClient
 
 Public Class FormAMEOCI
     Private linhas As New List(Of String)
@@ -15,6 +16,7 @@ Public Class FormAMEOCI
     Dim consulta As New CADSUS
     ' Variáveis globais
     Public popupGrid As DataGridView
+    Private fechamentoGridPacientes As FechamentoGridBusca
     Private debounceTimer As New Timer() With {.Interval = 300}
     Friend isLoading As Boolean = False
     Private isQueue As Boolean = False
@@ -1071,31 +1073,31 @@ Public Class FormAMEOCI
         AtualizarAutorizadorOCI()
 
     End Sub
-    Shared Function getPacientes(Optional ByVal cpf As String = Nothing, Optional nome As String = Nothing, Optional dtnasc As String = Nothing, Optional id As Integer = 0)
-        Dim data As DataTable = Nothing
+    Shared Function getPacientes(Optional cpf As String = Nothing, Optional nome As String = Nothing,
+                                Optional dtnasc As String = Nothing, Optional id As Integer = 0) As DataTable
         Dim query As String = "Select pacientes.*, ceps_peruibe.cep As CEP,ceps_peruibe.tipo,ceps_peruibe.logradouro,ceps_peruibe.bairro
           FROM pacientes
           JOIN ceps_peruibe ON pacientes.id_logradouro = ceps_peruibe.id "
-        Dim orderBy As String = " ORDER BY pacientes.nome"
+        Dim filtro As String
+        Dim valor As Object
+        If cpf IsNot Nothing Then
+            filtro = "pacientes.cpf = @valor"
+            valor = cpf
+        ElseIf nome IsNot Nothing Then
+            filtro = "pacientes.nome LIKE @valor"
+            valor = $"%{nome}%"
+        ElseIf dtnasc IsNot Nothing Then
+            filtro = "pacientes.dtnasc = @valor"
+            valor = dtnasc
+        ElseIf id > 0 Then
+            filtro = "pacientes.id = @valor"
+            valor = id
+        Else
+            Return Nothing
+        End If
 
-        Try
-
-            If cpf IsNot Nothing Then
-                data = FormAMEmain.getDataset(query & $" WHERE pacientes.cpf ='{cpf}' {orderBy}")
-            ElseIf nome IsNot Nothing Then
-                data = FormAMEmain.getDataset(query & $" WHERE pacientes.nome LIKE '%{nome}%' {orderBy}")
-            ElseIf dtnasc IsNot Nothing Then
-                data = FormAMEmain.getDataset(query & $" WHERE pacientes.dtnasc ='{dtnasc}' {orderBy}")
-            ElseIf id > 0 Then
-                data = FormAMEmain.getDataset(query & $" WHERE pacientes.id ={id} {orderBy}")
-            End If
-
-            Return data
-
-        Catch ex As Exception
-            Return False
-        End Try
-
+        Return FormAMEmain.getDataset($"{query} WHERE {filtro} ORDER BY pacientes.nome",
+                                      parametros:={New MySqlParameter("@valor", valor)})
     End Function
 
     Public Sub ExportarApacsExcel(lista As List(Of ApacRegistro), caminho As String)
@@ -1977,8 +1979,10 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
         Me.Controls.Add(popupGrid)
         popupGrid.BringToFront()
 
-        'AddHandler popupGrid.MouseLeave, AddressOf popupGrid_MouseLeave
-        AddHandler debounceTimer.Tick, AddressOf BuscarPacientes
+        fechamentoGridPacientes = New FechamentoGridBusca(Me, popupGrid)
+        components.Add(fechamentoGridPacientes)
+        components.Add(New FechamentoGridBusca(Me, dgvSugestoes))
+        AddHandler debounceTimer.Tick, Sub() BuscarPacientes()
         AddHandler popupGrid.CellClick, AddressOf popupGrid_CellClick
 
         Try
@@ -2220,6 +2224,101 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
             tabControlPainter = Nothing
         End If
     End Sub
+
+    Private NotInheritable Class FechamentoGridBusca
+        Inherits System.ComponentModel.Component
+        Implements IMessageFilter
+
+        Private Const AtrasoSegundos As Integer = 2
+        Private ReadOnly formulario As Form
+        Private ReadOnly grid As DataGridView
+        Private ReadOnly timer As New Timer With {.Interval = 50}
+        Private mouseEstavaDentro As Boolean
+        Private saiuEm As Long?
+
+        Public Sub New(formulario As Form, grid As DataGridView)
+            Me.formulario = formulario
+            Me.grid = grid
+
+            AddHandler grid.VisibleChanged, AddressOf VisibilidadeAlterada
+            AddHandler grid.MouseEnter, AddressOf VerificarMouse
+            AddHandler grid.MouseLeave, AddressOf VerificarMouse
+            AddHandler formulario.Deactivate, AddressOf FormularioDesativado
+            AddHandler timer.Tick, AddressOf VerificarMouse
+            Application.AddMessageFilter(Me)
+        End Sub
+
+        Private Sub VisibilidadeAlterada(sender As Object, e As EventArgs)
+            mouseEstavaDentro = False
+            saiuEm = Nothing
+            timer.Enabled = grid.Visible
+        End Sub
+
+        Public Sub IniciarContagemSeFora()
+            If Not grid.Visible Then Return
+
+            mouseEstavaDentro = MouseNoGrid(Control.MousePosition)
+            If mouseEstavaDentro Then
+                saiuEm = Nothing
+            Else
+                saiuEm = Stopwatch.GetTimestamp()
+            End If
+        End Sub
+
+        Private Sub VerificarMouse(sender As Object, e As EventArgs)
+            AcompanharMouse(Control.MousePosition, Stopwatch.GetTimestamp())
+        End Sub
+
+        Private Sub AcompanharMouse(posicao As Point, agora As Long)
+            If Not grid.Visible Then Return
+
+            'A área do grid inclui a barra de rolagem e o cabeçalho.
+            If MouseNoGrid(posicao) Then
+                mouseEstavaDentro = True
+                saiuEm = Nothing
+            ElseIf mouseEstavaDentro Then
+                mouseEstavaDentro = False
+                saiuEm = agora
+            ElseIf saiuEm.HasValue AndAlso agora - saiuEm.Value >= AtrasoSegundos * Stopwatch.Frequency Then
+                grid.Hide()
+            End If
+        End Sub
+
+        Private Function MouseNoGrid(posicao As Point) As Boolean
+            Return grid.Parent IsNot Nothing AndAlso grid.Parent.RectangleToScreen(grid.Bounds).Contains(posicao)
+        End Function
+
+        Public Function PreFilterMessage(ByRef mensagem As Message) As Boolean Implements IMessageFilter.PreFilterMessage
+            Select Case mensagem.Msg
+                'Cliques e cliques duplos, inclusive nas bordas e no título da janela.
+                Case &H201, &H203, &H204, &H206, &H207, &H209, &H20B, &H20D,
+                     &HA1, &HA3, &HA4, &HA6, &HA7, &HA9, &HAB, &HAD
+                    FecharSeClicouFora(Control.MousePosition)
+            End Select
+
+            Return False
+        End Function
+
+        Private Sub FormularioDesativado(sender As Object, e As EventArgs)
+            If grid.Visible Then grid.Hide()
+        End Sub
+
+        Private Sub FecharSeClicouFora(posicao As Point)
+            If grid.Visible AndAlso Not MouseNoGrid(posicao) Then grid.Hide()
+        End Sub
+
+        Protected Overrides Sub Dispose(disposing As Boolean)
+            If disposing Then
+                Application.RemoveMessageFilter(Me)
+                RemoveHandler grid.VisibleChanged, AddressOf VisibilidadeAlterada
+                RemoveHandler grid.MouseEnter, AddressOf VerificarMouse
+                RemoveHandler grid.MouseLeave, AddressOf VerificarMouse
+                RemoveHandler formulario.Deactivate, AddressOf FormularioDesativado
+                timer.Dispose()
+            End If
+            MyBase.Dispose(disposing)
+        End Sub
+    End Class
 
     Private Class TabControlBackgroundPainter
         Inherits NativeWindow
@@ -2676,13 +2775,7 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
             End If
 
 
-            If txtNomePaciente.Text.Length >= 4 AndAlso isLoading = False Then
-                popupGrid.Visible = True
-                BuscarPacientes(sender, e, "nome")
-                'debounceTimer.Start()
-            Else
-                popupGrid.Visible = False
-            End If
+            BuscarPacientes()
 
         Catch ex As Exception
             MessageBox.Show(ex.Message)
@@ -2692,68 +2785,55 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
 
     End Sub
 
-    Private Sub BuscarPacientes(sender As Object, e As EventArgs, Optional parameter As String = "nome")
+    Private Sub BuscarPacientes(Optional campo As String = "nome", Optional iniciarContagemAoAbrir As Boolean = False)
         debounceTimer.Stop()
-        Dim texto As String = txtNomePaciente.Text.Trim()
-
+        If popupGrid Is Nothing Then Return
         Try
-            isLoading = True
-            If parameter = "nome" Then
-                If texto.Length < 4 Then
-                    popupGrid.Visible = False
-                    Exit Sub
-                End If
-
-                result = getPacientes(, txtNomePaciente.Text,,)
-            ElseIf parameter = "cpf" Then
-                result = getPacientes(txtCpfPaciente.Text)
-            ElseIf parameter = "dtnasc" Then
-                result = getPacientes(, , m.mysqlDateFormat(dtNascimento.Text))
-            End If
-
-            If result.Rows.Count > 0 Then
-                popupGrid.DataSource = result
-
-                ' Posiciona o grid logo abaixo do textbox
-
-                popupGrid.Location = New Point(30, 268)
-
-                ' ======== CONFIGURAÇÃO DE COLUNAS INDIVIDUAIS ========
-
-                For Each col As DataGridViewColumn In popupGrid.Columns
-                    If col.Name.ToLower() <> "nome" AndAlso col.Name.ToLower() <> "dtnasc" Then
-                        col.Visible = False
+            Dim encontrados As DataTable = Nothing
+            Select Case campo
+                Case "nome"
+                    Dim nomeBusca As String = txtNomePaciente.Text.Trim()
+                    If nomeBusca.Length >= 4 Then encontrados = getPacientes(nome:=nomeBusca)
+                Case "cpf"
+                    Dim cpfBusca As String = New String(txtCpfPaciente.Text.Where(AddressOf Char.IsDigit).ToArray())
+                    If Not chkSemCpf.Checked AndAlso cpfBusca.Length = 11 Then encontrados = getPacientes(cpf:=cpfBusca)
+                Case "dtnasc"
+                    Dim nascimento As Date
+                    If Date.TryParseExact(dtNascimento.Text, "dd/MM/yyyy", CultureInfo.InvariantCulture,
+                                          DateTimeStyles.None, nascimento) Then
+                        encontrados = getPacientes(dtnasc:=nascimento.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
                     End If
-                Next
+            End Select
 
-                If popupGrid.Columns.Contains("nome") Then
-                    popupGrid.Columns("nome").HeaderText = "Nome do Paciente"
-                    popupGrid.Columns("dtnasc").Width = 250
-                    popupGrid.Columns("nome").AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-                End If
-
-                If popupGrid.Columns.Contains("dtnasc") Then
-                    popupGrid.Columns("dtnasc").HeaderText = "Nascimento"
-                    popupGrid.Columns("dtnasc").Width = 80
-                    popupGrid.Columns("dtnasc").DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter
-                End If
-
-                'If txtCpfPaciente.Text.Length = 11 Then
-                '    ' Se CPF já estiver preenchido, oculta o grid 
-                '    popupGrid.Visible = False
-                'Else
-                '    popupGrid.Visible = True
-                'End If
-
-            Else
-                result.Clear()
-                popupGrid.Visible = False
+            If encontrados Is Nothing OrElse encontrados.Rows.Count = 0 Then
+                popupGrid.Hide()
+                Return
             End If
 
+            result = encontrados
+            popupGrid.DataSource = result
+            popupGrid.Location = New Point(30, 268)
+
+            For Each coluna As DataGridViewColumn In popupGrid.Columns
+                coluna.Visible = coluna.Name.Equals("nome", StringComparison.OrdinalIgnoreCase) OrElse
+                                 coluna.Name.Equals("dtnasc", StringComparison.OrdinalIgnoreCase)
+            Next
+            If popupGrid.Columns.Contains("nome") Then
+                popupGrid.Columns("nome").HeaderText = "Nome do Paciente"
+                popupGrid.Columns("nome").AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+            End If
+            If popupGrid.Columns.Contains("dtnasc") Then
+                popupGrid.Columns("dtnasc").HeaderText = "Nascimento"
+                popupGrid.Columns("dtnasc").Width = 80
+                popupGrid.Columns("dtnasc").DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter
+            End If
+
+            popupGrid.BringToFront()
+            popupGrid.Show()
+            If iniciarContagemAoAbrir Then fechamentoGridPacientes?.IniciarContagemSeFora()
         Catch ex As Exception
-            popupGrid.Visible = False
-        Finally
-            isLoading = False
+            popupGrid.Hide()
+            Debug.WriteLine("Erro na busca de pacientes: " & ex.Message)
         End Try
     End Sub
 
@@ -3344,9 +3424,6 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
         End Try
     End Function
 
-    Private Sub FormAMEOCI_Click(sender As Object, e As EventArgs) Handles MyBase.Click
-        popupGrid.Visible = False
-    End Sub
     Private Sub clickDtpSearchData(sender As Object, e As EventArgs) Handles dtpSearchData.ValueChanged
         searchByDate()
     End Sub
@@ -3375,32 +3452,16 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
 
     End Sub
 
-    Private Sub TabControl1_Click(sender As Object, e As EventArgs) Handles TabControl1.Click
-        popupGrid.Visible = False
-        dgvSugestoes.Visible = False
-    End Sub
-
-    Private Sub TabPage1_Click(sender As Object, e As EventArgs) Handles TabPage1.Click
-        popupGrid.Visible = False
-        dgvSugestoes.Visible = False
-    End Sub
-
     Private Sub dtNascimento_TextChanged(sender As Object, e As EventArgs) Handles dtNascimento.TextChanged
         If isLoading Then Exit Sub
         Try
-            If dtNascimento.Text.Length = 10 Then
-                popupGrid.Visible = True
-                BuscarPacientes(sender, e, "dtnasc")
+            BuscarPacientes("dtnasc")
+            If dtNascimento.MaskCompleted Then
                 chkResponsavel()
                 Clipboard.SetText(dtNascimento.Text)
-            Else
-                popupGrid.Visible = False
-                result.Clear()
             End If
         Catch ex As Exception
             'MsgBox(ex.Message)
-        Finally
-            isLoading = False
         End Try
     End Sub
     Private Sub txtNomeMae_Leave(sender As Object, e As EventArgs) Handles txtNomeMae.Leave
@@ -3419,12 +3480,17 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
     End Sub
     Private Sub dtNascimento_Click(sender As Object, e As EventArgs) Handles dtNascimento.Click
         m.setCursorStart(dtNascimento)
+        BuscarPacientes("dtnasc", iniciarContagemAoAbrir:=True)
     End Sub
     Private Sub txtCep_Click(sender As Object, e As EventArgs) Handles txtCep.Click
         m.setCursorStart(txtCep)
     End Sub
     Private Sub txtCpfPaciente_Click(sender As Object, e As EventArgs) Handles txtCpfPaciente.Click
         m.setCursorStart(txtCpfPaciente)
+        BuscarPacientes("cpf", iniciarContagemAoAbrir:=True)
+    End Sub
+    Private Sub txtNomePaciente_Click(sender As Object, e As EventArgs) Handles txtNomePaciente.Click
+        BuscarPacientes(iniciarContagemAoAbrir:=True)
     End Sub
     Private Sub txtDDD_TextChanged(sender As Object, e As EventArgs) Handles txtDDD.TextChanged
         If txtDDD.Text.Length >= 2 Then
@@ -4111,16 +4177,6 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
             End If
         End If
     End Sub
-    Private Sub FormAMEOCI_MouseLeave(sender As Object, e As EventArgs) Handles MyBase.MouseLeave
-        Try
-            popupGrid.Visible = False
-            dgvSugestoes.Visible = False
-        Catch ex As Exception
-
-        End Try
-
-    End Sub
-
     Private Sub chkSemCpf_CheckedChanged(sender As Object, e As EventArgs) Handles chkSemCpf.CheckedChanged
         If chkSemCpf.Checked Then
             txtCpfPaciente.Enabled = False
