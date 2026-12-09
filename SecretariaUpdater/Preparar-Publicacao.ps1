@@ -1,8 +1,10 @@
 ﻿[CmdletBinding()]
 param(
     [string] $PastaPublicacao = '\\10.32.157.22\Gerenciador\Atualizacoes\Secretaria',
-    [string] $CaminhoCertificado = (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'OCI App\SecretariaAtualizacao.cer'),
-    [switch] $SomenteCompilar
+    [string] $CaminhoCertificado,
+    [switch] $SomenteCompilar,
+    [ValidatePattern('^[0-9a-fA-F]{40}$')]
+    [string] $ImpressaoDigitalCertificado = '1C233D6B97F2DAEF08E4867B5903B154638903DD'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,6 +23,99 @@ function Get-VersaoParaPublicar([version] $versaoLocal, [version] $maiorVersaoNo
     }
     return [version]::new($maiorVersaoNoServidor.Major, $maiorVersaoNoServidor.Minor,
         $maiorVersaoNoServidor.Build, ($maiorVersaoNoServidor.Revision + 1))
+}
+
+function Get-CertificadoPublicacao([string] $caminhoPublico, [string] $impressaoDigital) {
+    if ($caminhoPublico) {
+        if (!(Test-Path -LiteralPath $caminhoPublico -PathType Leaf)) {
+            throw "Certificado público não encontrado em: $caminhoPublico"
+        }
+        $arquivoPublico = (Get-Item -LiteralPath $caminhoPublico).FullName
+        $certificadoPublico = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($arquivoPublico)
+        try {
+            $impressaoDigital = $certificadoPublico.Thumbprint
+        } finally {
+            $certificadoPublico.Dispose()
+        }
+    }
+
+    $certificado = Get-Item -LiteralPath ('Cert:\CurrentUser\My\' + $impressaoDigital) -ErrorAction SilentlyContinue
+    if ($null -eq $certificado -or !$certificado.HasPrivateKey) {
+        throw 'O certificado de publicação com a chave privada não foi encontrado na conta atual do Windows.'
+    }
+    return $certificado
+}
+
+function Get-VerificadorSenha([Security.SecureString] $senha, [byte[]] $sal) {
+    $bytes = [byte[]]::new($senha.Length * 2)
+    $ponteiro = [Runtime.InteropServices.Marshal]::SecureStringToGlobalAllocUnicode($senha)
+    try {
+        [Runtime.InteropServices.Marshal]::Copy($ponteiro, $bytes, 0, $bytes.Length)
+        $derivador = [Security.Cryptography.Rfc2898DeriveBytes]::new(
+            $bytes, $sal, 600000, [Security.Cryptography.HashAlgorithmName]::SHA256)
+        try {
+            return [Convert]::ToBase64String($derivador.GetBytes(32))
+        } finally {
+            $derivador.Dispose()
+        }
+    } finally {
+        [Array]::Clear($bytes, 0, $bytes.Length)
+        [Runtime.InteropServices.Marshal]::ZeroFreeGlobalAllocUnicode($ponteiro)
+    }
+}
+
+function Confirmar-PublicacaoPorSenha([string] $arquivoSenha, [version] $versao) {
+    $jaCadastrada = Test-Path -LiteralPath $arquivoSenha -PathType Leaf
+    $prompt = if ($jaCadastrada) {
+        "Digite a senha para publicar a versão $versao. Enter cancela"
+    } else {
+        "Crie sua senha de publicação para esta conta do Windows. Enter cancela"
+    }
+    $senha = Read-Host -Prompt $prompt -AsSecureString
+    try {
+        if ($null -eq $senha -or $senha.Length -eq 0) { return $false }
+
+        if ($jaCadastrada) {
+            $registro = Get-Content -LiteralPath $arquivoSenha -Raw | ConvertFrom-Json
+            $sal = [Convert]::FromBase64String($registro.sal)
+            if ([Convert]::FromBase64String($registro.verificador).Length -ne 32 -or $sal.Length -ne 16) {
+                throw 'O registro local da senha de publicação é inválido.'
+            }
+
+            if ((Get-VerificadorSenha $senha $sal) -ceq $registro.verificador) { return $true }
+            Write-Host 'Senha de publicação incorreta.'
+            return $false
+        }
+
+        $repetida = Read-Host -Prompt "Repita a senha para cadastrá-la e publicar a versão $versao. Enter cancela" -AsSecureString
+        try {
+            if ($null -eq $repetida -or $repetida.Length -eq 0) { return $false }
+            $sal = [byte[]]::new(16)
+            $sorteador = [Security.Cryptography.RandomNumberGenerator]::Create()
+            try { $sorteador.GetBytes($sal) } finally { $sorteador.Dispose() }
+
+            $verificador = Get-VerificadorSenha $senha $sal
+            if ((Get-VerificadorSenha $repetida $sal) -cne $verificador) {
+                Write-Host 'As senhas digitadas são diferentes.'
+                return $false
+            }
+
+            $registro = @{ sal = [Convert]::ToBase64String($sal); verificador = $verificador } | ConvertTo-Json
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($arquivoSenha))
+            $arquivo = [IO.File]::Open($arquivoSenha, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+            try {
+                $dados = [Text.Encoding]::UTF8.GetBytes($registro)
+                $arquivo.Write($dados, 0, $dados.Length)
+            } finally {
+                $arquivo.Dispose()
+            }
+            return $true
+        } finally {
+            if ($null -ne $repetida) { $repetida.Dispose() }
+        }
+    } finally {
+        if ($null -ne $senha) { $senha.Dispose() }
+    }
 }
 
 $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -58,15 +153,7 @@ foreach ($pacote in Get-ChildItem -LiteralPath $pastaPublicacaoReal -Filter 'Sec
 }
 
 if (!$SomenteCompilar) {
-    $certificadoPublico = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($CaminhoCertificado)
-    try {
-        $certificado = Get-Item -LiteralPath ('Cert:\CurrentUser\My\' + $certificadoPublico.Thumbprint)
-        if (!$certificado.HasPrivateKey) {
-            throw 'A chave privada do certificado de publicação precisa estar nesta conta do Windows.'
-        }
-    } finally {
-        $certificadoPublico.Dispose()
-    }
+    $certificado = Get-CertificadoPublicacao $CaminhoCertificado $ImpressaoDigitalCertificado
 }
 
 $leitor = [IO.StreamReader]::new($assembly, [Text.UTF8Encoding]::new($false, $true), $true)
@@ -104,8 +191,8 @@ if ($SomenteCompilar) { return }
 $hashTestado = (Get-FileHash -LiteralPath $executavel -Algorithm SHA256).Hash
 Start-Process -FilePath $executavel -ArgumentList '--apos-atualizacao' -WorkingDirectory (Split-Path $executavel -Parent)
 Write-Host "Teste o ajuste na janela do Secretaria e confira o título v$versao."
-$resposta = Read-Host "Para publicar no servidor, digite $versao. Pressione Enter para encerrar"
-if ($resposta.Trim() -cne $versao.ToString()) {
+$arquivoSenha = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Secretaria\Publicacao\senha.json'
+if (!(Confirmar-PublicacaoPorSenha $arquivoSenha $versao)) {
     Write-Host 'Publicação cancelada. O executável preparado está disponível para teste.'
     return
 }

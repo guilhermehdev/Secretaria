@@ -19,9 +19,9 @@ O atualizador instala exclusivamente o arquivo Secretaria.exe. Use esse canal pa
 
 Na máquina de desenvolvimento, dê dois cliques em Publicar Secretaria.cmd. O comando consulta a pasta de atualizações, aproveita a versão local se ela ainda estiver disponível para publicação e incrementa AssemblyFileVersion quando precisar de um número novo. Ele compila em Release / Any CPU e abre o executável da pasta Project\bin\Debug para teste.
 
-Após testar, digite no terminal a versão mostrada no título para confirmar a publicação. Pressione Enter para encerrar com o executável apenas na máquina local. O comando busca a chave privada na conta do Windows da máquina de desenvolvimento usando o certificado público SecretariaAtualizacao.cer na pasta OCI App da Área de Trabalho. A pasta de distribuição padrão é \\10.32.157.22\Gerenciador\Atualizacoes\Secretaria.
+Após testar, digite a senha de publicação no terminal. No primeiro uso, escolha a senha e repita-a para cadastrar e confirmar a publicação. O lançador guarda somente um verificador da senha no perfil local da conta do Windows. Pressione Enter com o campo vazio para encerrar com o executável apenas na máquina local. O comando localiza o certificado de publicação pela impressão digital na conta atual do Windows. Essa conta precisa ter a chave privada do certificado. A pasta de distribuição padrão é \\10.32.157.22\Gerenciador\Atualizacoes\Secretaria.
 
-Use a publicação automática para instalações que utilizem o executável Any CPU e as dependências compatíveis. Para apenas preparar o executável, rode Preparar-Publicacao.ps1 com -SomenteCompilar. Os parâmetros -PastaPublicacao e -CaminhoCertificado permitem apontar para outro destino e outro arquivo público.
+Use a publicação automática para instalações que utilizem o executável Any CPU e as dependências compatíveis. Para apenas preparar o executável, rode Preparar-Publicacao.ps1 com -SomenteCompilar. Use -PastaPublicacao para outro destino. Para indicar outro certificado, use -ImpressaoDigitalCertificado ou -CaminhoCertificado.
 
 Para publicar manualmente um executável de uma versão já preparada, execute na raiz da solução, com o certificado de publicação da sua conta:
 
