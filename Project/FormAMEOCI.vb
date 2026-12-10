@@ -2816,16 +2816,28 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
 
             For Each coluna As DataGridViewColumn In popupGrid.Columns
                 coluna.Visible = coluna.Name.Equals("nome", StringComparison.OrdinalIgnoreCase) OrElse
-                                 coluna.Name.Equals("dtnasc", StringComparison.OrdinalIgnoreCase)
+                                 coluna.Name.Equals("dtnasc", StringComparison.OrdinalIgnoreCase) OrElse
+                                 coluna.Name.Equals("cpf", StringComparison.OrdinalIgnoreCase)
             Next
             If popupGrid.Columns.Contains("nome") Then
                 popupGrid.Columns("nome").HeaderText = "Nome do Paciente"
+                popupGrid.Columns("nome").DisplayIndex = 0
                 popupGrid.Columns("nome").AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
             End If
             If popupGrid.Columns.Contains("dtnasc") Then
                 popupGrid.Columns("dtnasc").HeaderText = "Nascimento"
+                popupGrid.Columns("dtnasc").DisplayIndex = 1
+                popupGrid.Columns("dtnasc").AutoSizeMode = DataGridViewAutoSizeColumnMode.None
                 popupGrid.Columns("dtnasc").Width = 80
                 popupGrid.Columns("dtnasc").DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter
+            End If
+            If popupGrid.Columns.Contains("cpf") Then
+                popupGrid.Columns("cpf").HeaderText = "CPF"
+                popupGrid.Columns("cpf").DisplayIndex = 2
+                popupGrid.Columns("cpf").AutoSizeMode = DataGridViewAutoSizeColumnMode.None
+                popupGrid.Columns("cpf").Width = 105
+                popupGrid.Columns("cpf").DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter
+                popupGrid.Columns("cpf").DefaultCellStyle.NullValue = String.Empty
             End If
 
             popupGrid.BringToFront()
