@@ -1764,6 +1764,64 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
         Next
 
     End Sub
+
+    ''' <summary>
+    ''' Carrega os procedimentos secundários lançados pelo sistema web para uma
+    ''' OCI de ortopedia que ainda está na fila. Diferentemente das outras OCIs,
+    ''' os secundários de ortopedia não são fixos: eles pertencem ao paciente e
+    ''' chegam em procedimentos_secundarios com num_apac vazio, pois a APAC ainda
+    ''' não foi gerada pelo aplicativo.
+    ''' </summary>
+    Private Sub CarregarProcedimentosSecundariosDaFila(data As Date, idPac As Integer, medico As String)
+        If Convert.ToString(txtProcedimentoPrincipal.SelectedValue).Trim() <> "0903010011" Then Return
+
+        Dim dataSql As String = m.mysqlDateFormat(data)
+        Dim medicoSql As String = medico.Replace("'", "''")
+        Dim proceds As DataTable = FormAMEmain.getDataset($"SELECT DISTINCT cod_oci_secundario.cod,
+    procedimentos_secundarios.qtd,
+    cod_oci_secundario.descricao,
+    procedimentos_secundarios.cbo
+FROM procedimentos_secundarios
+JOIN cod_oci_secundario
+    ON cod_oci_secundario.cod = procedimentos_secundarios.cod_proced_secundario
+WHERE DATE(procedimentos_secundarios.`data`) = '{dataSql}'
+  AND procedimentos_secundarios.id_paciente = {idPac}
+  AND procedimentos_secundarios.medico_solicitante = '{medicoSql}'
+  AND (procedimentos_secundarios.num_apac IS NULL
+       OR TRIM(procedimentos_secundarios.num_apac) = '')
+ORDER BY procedimentos_secundarios.id")
+
+        If proceds Is Nothing OrElse proceds.Rows.Count = 0 Then Return
+
+        Dim codigosNoGrid As New HashSet(Of String)(StringComparer.Ordinal)
+        For Each linha As DataGridViewRow In dgvProcedimentos.Rows
+            If linha.IsNewRow Then Continue For
+            codigosNoGrid.Add(Convert.ToString(linha.Cells(0).Value).Trim())
+        Next
+
+        Dim primeiroCodigoCarregado As String = String.Empty
+        For Each linha As DataRow In proceds.Rows
+            Dim codigo As String = Convert.ToString(linha("cod")).Trim()
+            If String.IsNullOrWhiteSpace(codigo) OrElse codigosNoGrid.Contains(codigo) Then Continue For
+
+            Dim descricao As String = Convert.ToString(linha("descricao")).Trim()
+            If descricao.Length > 13 Then descricao = descricao.Substring(13).Trim()
+
+            dgvProcedimentos.Rows.Add(codigo,
+                                      Convert.ToString(linha("qtd")),
+                                      descricao,
+                                      Convert.ToString(linha("cbo")))
+            codigosNoGrid.Add(codigo)
+            If String.IsNullOrWhiteSpace(primeiroCodigoCarregado) Then primeiroCodigoCarregado = codigo
+        Next
+
+        ' A combo começa no primeiro item da lista fixa. Ao recuperar a fila,
+        ' mostra o primeiro procedimento realmente lançado pelo médico.
+        If Not String.IsNullOrWhiteSpace(primeiroCodigoCarregado) Then
+            CodProcedimento.SelectedValue = primeiroCodigoCarregado
+        End If
+    End Sub
+
     Private Sub getQueueData(idQueue As Integer)
         Dim data() As DataRow = queue.Select("id = " & idQueue)
 
@@ -1783,15 +1841,17 @@ AND procedimentos_secundarios.medico_solicitante ='{medico}'")
             txtCidPrincipal.SelectedValue = row("cid_principal")
             txtCidSecundario.SelectedValue = row("cid_secundario")
 
+            ' Nas demais especialidades os secundários são fixos e já foram
+            ' montados por txtProcedimentoPrincipal_SelectedValueChanged. Na
+            ' ortopedia, os exames são escolhidos por paciente no sistema web;
+            ' portanto recuperamos os registros pendentes antes de exibir a OCI.
+            CarregarProcedimentosSecundariosDaFila(CDate(row("data")), Convert.ToInt32(idPac), idMedico)
+
             'Depois de carregar a pendência, mostra os controles da identificação
             'do paciente. A fila continua carregada e a OCI permanece marcada como
             'originada da fila para que a gravação conclua o item correto.
             TabControl1.SelectedTab = TabPage1
 
-            ' A fila ainda não possui num_apac; portanto não é seguro buscar
-            ' procedimentos secundários por paciente/data/médico. A seleção
-            ' disponível para o procedimento principal permanece na tela e será
-            ' vinculada à APAC quando ela for gravada.
         Else
             checkQueue()
             ' colapse()
