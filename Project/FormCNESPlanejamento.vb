@@ -13,6 +13,12 @@ Public Class FormCNESPlanejamento
     Private formatandoCPF As Boolean
     Private carregandoFonte As Boolean
 
+    Private Sub SolicitacoesCnesOnline_Click(sender As Object, e As EventArgs) Handles SolicitacoesCnesOnlineToolStripMenuItem.Click
+        Using tela As New FormCNESConsultaOnline()
+            tela.ShowDialog(Me)
+        End Using
+    End Sub
+
     Private Sub FplanejCNES_Load(ByVal sender As System.Object, ByVal e As System.EventArgs) Handles MyBase.Load
         Dim versao As Version = GetType(FormCNESPlanejamento).Assembly.GetName().Version
         Me.Text = "CNES - Planejamento - v" & versao.ToString(3)

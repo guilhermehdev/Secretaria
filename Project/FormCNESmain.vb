@@ -822,12 +822,6 @@ Public Class FormCNESmain
     Private Sub RelatóriosToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles RelatóriosToolStripMenuItem.Click
         FormCNESPlanejamento.Show()
     End Sub
-    Private Sub PendentesToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles PendentesToolStripMenuItem.Click
-        FormCNESNovoCadastro.Show()
-    End Sub
-    Private Sub AlteraçõesToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles AlteraçõesToolStripMenuItem.Click
-        FormCNESAlteracoes.Show()
-    End Sub
 
     Private Sub btAtualizar_Click(sender As Object, e As EventArgs) Handles btAtualizar.Click
         PanelContainer.Controls.Clear()

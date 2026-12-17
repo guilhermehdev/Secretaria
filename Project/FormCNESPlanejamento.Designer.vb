@@ -69,6 +69,7 @@ Partial Class FormCNESPlanejamento
         Me.MenuStrip1 = New System.Windows.Forms.MenuStrip()
         Me.CadastroToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.ProfissionaisToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
+        Me.SolicitacoesCnesOnlineToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.ConfiguraçõesToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.RemotoToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.tstBancoRemoto = New System.Windows.Forms.ToolStripComboBox()
@@ -550,7 +551,7 @@ Partial Class FormCNESPlanejamento
         '
         'CadastroToolStripMenuItem
         '
-        Me.CadastroToolStripMenuItem.DropDownItems.AddRange(New System.Windows.Forms.ToolStripItem() {Me.ProfissionaisToolStripMenuItem})
+        Me.CadastroToolStripMenuItem.DropDownItems.AddRange(New System.Windows.Forms.ToolStripItem() {Me.ProfissionaisToolStripMenuItem, Me.SolicitacoesCnesOnlineToolStripMenuItem})
         Me.CadastroToolStripMenuItem.Name = "CadastroToolStripMenuItem"
         Me.CadastroToolStripMenuItem.Size = New System.Drawing.Size(66, 20)
         Me.CadastroToolStripMenuItem.Text = "Cadastro"
@@ -558,8 +559,14 @@ Partial Class FormCNESPlanejamento
         'ProfissionaisToolStripMenuItem
         '
         Me.ProfissionaisToolStripMenuItem.Name = "ProfissionaisToolStripMenuItem"
-        Me.ProfissionaisToolStripMenuItem.Size = New System.Drawing.Size(140, 22)
+        Me.ProfissionaisToolStripMenuItem.Size = New System.Drawing.Size(221, 22)
         Me.ProfissionaisToolStripMenuItem.Text = "Profissionais"
+        '
+        'SolicitacoesCnesOnlineToolStripMenuItem
+        '
+        Me.SolicitacoesCnesOnlineToolStripMenuItem.Name = "SolicitacoesCnesOnlineToolStripMenuItem"
+        Me.SolicitacoesCnesOnlineToolStripMenuItem.Size = New System.Drawing.Size(221, 22)
+        Me.SolicitacoesCnesOnlineToolStripMenuItem.Text = "Solicitações CNES recebidas"
         '
         'ConfiguraçõesToolStripMenuItem
         '
@@ -572,7 +579,7 @@ Partial Class FormCNESPlanejamento
         '
         Me.RemotoToolStripMenuItem.DropDownItems.AddRange(New System.Windows.Forms.ToolStripItem() {Me.tstBancoRemoto})
         Me.RemotoToolStripMenuItem.Name = "RemotoToolStripMenuItem"
-        Me.RemotoToolStripMenuItem.Size = New System.Drawing.Size(180, 22)
+        Me.RemotoToolStripMenuItem.Size = New System.Drawing.Size(104, 22)
         Me.RemotoToolStripMenuItem.Text = "Fonte"
         '
         'tstBancoRemoto
@@ -675,6 +682,7 @@ Partial Class FormCNESPlanejamento
     Friend WithEvents TextBoxCPF As MaskedTextBox
     Friend WithEvents CadastroToolStripMenuItem As ToolStripMenuItem
     Friend WithEvents ProfissionaisToolStripMenuItem As ToolStripMenuItem
+    Friend WithEvents SolicitacoesCnesOnlineToolStripMenuItem As ToolStripMenuItem
     Friend WithEvents ConfiguraçõesToolStripMenuItem As ToolStripMenuItem
     Friend WithEvents RemotoToolStripMenuItem As ToolStripMenuItem
     Friend WithEvents tstBancoRemoto As ToolStripComboBox

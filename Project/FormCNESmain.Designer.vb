@@ -30,9 +30,6 @@ Partial Class FormCNESmain
         Me.MenuStrip1 = New System.Windows.Forms.MenuStrip()
         Me.PlanejamentoToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.RelatóriosToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
-        Me.CadastrosToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
-        Me.PendentesToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
-        Me.AlteraçõesToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.ConfigToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.UploadXMLEsusToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.FecharToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
@@ -88,7 +85,7 @@ Partial Class FormCNESmain
         '
         'MenuStrip1
         '
-        Me.MenuStrip1.Items.AddRange(New System.Windows.Forms.ToolStripItem() {Me.PlanejamentoToolStripMenuItem, Me.CadastrosToolStripMenuItem, Me.ConfigToolStripMenuItem, Me.FecharToolStripMenuItem})
+        Me.MenuStrip1.Items.AddRange(New System.Windows.Forms.ToolStripItem() {Me.PlanejamentoToolStripMenuItem, Me.ConfigToolStripMenuItem, Me.FecharToolStripMenuItem})
         Me.MenuStrip1.Location = New System.Drawing.Point(0, 0)
         Me.MenuStrip1.Name = "MenuStrip1"
         Me.MenuStrip1.RenderMode = System.Windows.Forms.ToolStripRenderMode.Professional
@@ -109,25 +106,6 @@ Partial Class FormCNESmain
         Me.RelatóriosToolStripMenuItem.Size = New System.Drawing.Size(126, 22)
         Me.RelatóriosToolStripMenuItem.Text = "Relatórios"
         '
-        'CadastrosToolStripMenuItem
-        '
-        Me.CadastrosToolStripMenuItem.DropDownItems.AddRange(New System.Windows.Forms.ToolStripItem() {Me.PendentesToolStripMenuItem, Me.AlteraçõesToolStripMenuItem})
-        Me.CadastrosToolStripMenuItem.Name = "CadastrosToolStripMenuItem"
-        Me.CadastrosToolStripMenuItem.Size = New System.Drawing.Size(81, 20)
-        Me.CadastrosToolStripMenuItem.Text = "Movimento"
-        '
-        'PendentesToolStripMenuItem
-        '
-        Me.PendentesToolStripMenuItem.Name = "PendentesToolStripMenuItem"
-        Me.PendentesToolStripMenuItem.Size = New System.Drawing.Size(184, 22)
-        Me.PendentesToolStripMenuItem.Text = "Cadastros pendentes"
-        '
-        'AlteraçõesToolStripMenuItem
-        '
-        Me.AlteraçõesToolStripMenuItem.Name = "AlteraçõesToolStripMenuItem"
-        Me.AlteraçõesToolStripMenuItem.Size = New System.Drawing.Size(184, 22)
-        Me.AlteraçõesToolStripMenuItem.Text = "Alterações"
-        '
         'ConfigToolStripMenuItem
         '
         Me.ConfigToolStripMenuItem.DropDownItems.AddRange(New System.Windows.Forms.ToolStripItem() {Me.UploadXMLEsusToolStripMenuItem})
@@ -138,7 +116,7 @@ Partial Class FormCNESmain
         'UploadXMLEsusToolStripMenuItem
         '
         Me.UploadXMLEsusToolStripMenuItem.Name = "UploadXMLEsusToolStripMenuItem"
-        Me.UploadXMLEsusToolStripMenuItem.Size = New System.Drawing.Size(165, 22)
+        Me.UploadXMLEsusToolStripMenuItem.Size = New System.Drawing.Size(180, 22)
         Me.UploadXMLEsusToolStripMenuItem.Text = "Upload XML Esus"
         '
         'FecharToolStripMenuItem
@@ -222,7 +200,7 @@ Partial Class FormCNESmain
         Me.btAtualizar.Text = "Atualizar paineis"
         Me.btAtualizar.UseVisualStyleBackColor = True
         '
-        'FCNES
+        'FormCNESmain
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
@@ -233,7 +211,7 @@ Partial Class FormCNESmain
         Me.Controls.Add(Me.MenuStrip1)
         Me.Icon = CType(resources.GetObject("$this.Icon"), System.Drawing.Icon)
         Me.MainMenuStrip = Me.MenuStrip1
-        Me.Name = "FCNES"
+        Me.Name = "FormCNESmain"
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
         Me.Text = "CNES"
         Me.TabControl1.ResumeLayout(False)
@@ -262,8 +240,5 @@ Partial Class FormCNESmain
     Friend WithEvents TimerBordas As Timer
     Friend WithEvents btNovo As Button
     Friend WithEvents RelatóriosToolStripMenuItem As ToolStripMenuItem
-    Friend WithEvents CadastrosToolStripMenuItem As ToolStripMenuItem
-    Friend WithEvents PendentesToolStripMenuItem As ToolStripMenuItem
-    Friend WithEvents AlteraçõesToolStripMenuItem As ToolStripMenuItem
     Friend WithEvents btAtualizar As Button
 End Class
