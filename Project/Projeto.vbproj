@@ -808,6 +808,7 @@
     <Compile Include="PDFPig.vb" />
     <Compile Include="PDFSERVER.vb" />
     <Compile Include="CnesFirebird.vb" />
+    <Compile Include="CnesCadastroStatus.vb" />
     <Compile Include="ReadGCASPP.vb" />
     <Compile Include="WinApi.vb" />
     <Compile Include="XLStoSQL.vb" />
@@ -843,6 +844,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="FormCNESCadastro.resx">
       <DependentUpon>FormCNESCadastro.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="FormCNESConsultaOnline.resx">
+      <DependentUpon>FormCNESConsultaOnline.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="FormSystemBackground.resx">
       <DependentUpon>FormSystemBackground.vb</DependentUpon>

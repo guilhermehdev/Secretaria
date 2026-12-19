@@ -8,6 +8,7 @@ Imports System.Threading.Tasks
 Imports Google.Apis.Auth.OAuth2
 Imports Google.Apis.Auth.OAuth2.Flows
 Imports Google.Apis.Util.Store
+Imports Newtonsoft.Json
 Imports Newtonsoft.Json.Linq
 
 Friend NotInheritable Class CnesSolicitacao
@@ -18,6 +19,8 @@ Friend NotInheritable Class CnesSolicitacao
     Public Property Unidade As String
     Public Property Tipo As String
     Public Property Vinculos As String
+    Public Property Contato As String
+    Public Property Telefone As String
 End Class
 
 Friend NotInheritable Class CnesDetalhe
@@ -50,6 +53,12 @@ Friend NotInheritable Class CnesConsultaGoogle
         End Get
     End Property
 
+    Friend Shared ReadOnly Property PastaTokensOAuth As String
+        Get
+            Return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Secretaria", "CNES", "oauth-tokens")
+        End Get
+    End Property
+
     Private Async Function TokenAsync(ct As CancellationToken) As Task(Of String)
         If autorizacao Is Nothing Then
             If Not File.Exists(ArquivoOAuth) Then Throw New InvalidOperationException("O acesso ainda não foi configurado. Peça ao administrador o arquivo OAuth do aplicativo para computador.")
@@ -61,7 +70,14 @@ Friend NotInheritable Class CnesConsultaGoogle
                 .ClientSecrets = New ClientSecrets With {.ClientId = CStr(installed("client_id")), .ClientSecret = CStr(installed("client_secret"))},
                 .Scopes = {Escopo}
             }
-            autorizacao = Await GoogleWebAuthorizationBroker.AuthorizeAsync(init, {Escopo}, "secretaria-cnes", True, ct, New NullDataStore()).ConfigureAwait(False)
+            autorizacao = Await GoogleWebAuthorizationBroker.AuthorizeAsync(
+                init,
+                {Escopo},
+                "secretaria-cnes",
+                True,
+                ct,
+                New FileDataStore(PastaTokensOAuth, True)
+            ).ConfigureAwait(False)
         End If
         Return Await autorizacao.GetAccessTokenForRequestAsync(Nothing, ct).ConfigureAwait(False)
     End Function
@@ -105,21 +121,61 @@ Friend NotInheritable Class CnesConsultaGoogle
     End Sub
 
     Public Async Function ListarAsync(ct As CancellationToken) As Task(Of List(Of CnesSolicitacao))
-        Dim v = Await LerAsync(ct, "Unidades!A1:A", "Unidades!C1:D", "Unidades!F1:F", "Unidades!H1:H", "Unidades!K1:K").ConfigureAwait(False)
+        Dim v = Await LerAsync(ct, "Unidades!A1:A", "Unidades!C1:D", "Unidades!F1:F", "Unidades!H1:H", "Unidades!J1:J", "Unidades!K1:K").ConfigureAwait(False)
         Cabecalho(v(0), "ID interno")
         Cabecalho(v(1), "Recebido em")
         Cabecalho(v(1), "Tipo de documento", 1)
         Cabecalho(v(2), "Nome da unidade")
         Cabecalho(v(3), "Quantidade de vínculos")
-        Cabecalho(v(4), "Protocolo")
+        Cabecalho(v(4), "Respostas completas")
+        Cabecalho(v(5), "Protocolo")
         Dim itens As New List(Of CnesSolicitacao)
         For i = v(0).Count - 1 To 1 Step -1
             Dim id = Valor(v(0), i, 0)
             If id.Length = 0 Then Continue For
             itens.Add(New CnesSolicitacao With {.Linha = i + 1, .Id = id, .Recebido = Valor(v(1), i, 0),
-                .Tipo = Valor(v(1), i, 1), .Unidade = Valor(v(2), i, 0), .Vinculos = Valor(v(3), i, 0), .Protocolo = Valor(v(4), i, 0)})
+                .Tipo = Valor(v(1), i, 1), .Unidade = Valor(v(2), i, 0), .Vinculos = Valor(v(3), i, 0),
+                .Contato = ExtrairContato(Valor(v(4), i, 0)),
+                .Telefone = ExtrairTelefone(Valor(v(4), i, 0)), .Protocolo = Valor(v(5), i, 0)})
         Next
         Return itens
+    End Function
+
+    Private Shared Function ExtrairContato(respostas As String) As String
+        Return ExtrairRespostaCampo(respostas, "pessoa de contato")
+    End Function
+
+    Private Shared Function ExtrairTelefone(respostas As String) As String
+        Return ExtrairRespostaCampo(respostas, "telefone")
+    End Function
+
+    Private Shared Function ExtrairRespostaCampo(respostas As String, trechoCampo As String) As String
+        If String.IsNullOrWhiteSpace(respostas) Then Return String.Empty
+
+        Try
+            Dim token = JToken.Parse(respostas)
+            Dim itens As IEnumerable(Of JToken)
+            If token.Type = JTokenType.Array Then
+                itens = token.Children()
+            Else
+                itens = New JToken() {token}
+            End If
+            For Each item In itens
+                Dim objeto = TryCast(item, JObject)
+                If objeto Is Nothing Then Continue For
+
+                Dim campo = If(objeto("campo"), Nothing)
+                If campo Is Nothing OrElse campo.ToString().IndexOf(trechoCampo, StringComparison.OrdinalIgnoreCase) < 0 Then Continue For
+
+                Dim resposta = objeto("resposta")
+                If resposta Is Nothing OrElse resposta.Type = JTokenType.Null Then Return String.Empty
+                Return resposta.ToString().Trim()
+            Next
+        Catch ex As JsonReaderException
+            ' Mantém a lista carregável se a resposta antiga não estiver em JSON.
+        End Try
+
+        Return String.Empty
     End Function
 
     Public Async Function DetalharAsync(item As CnesSolicitacao, ct As CancellationToken) As Task(Of CnesDetalhe)
