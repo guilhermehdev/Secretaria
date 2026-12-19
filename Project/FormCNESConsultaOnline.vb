@@ -43,6 +43,9 @@ Friend NotInheritable Class FormCNESConsultaOnline
     Private ocupado As Boolean
     Friend WithEvents historico As DataGridView
     Friend WithEvents TabPageHistorico As TabPage
+    Friend WithEvents TabControl2 As TabControl
+    Friend WithEvents TabPage1 As TabPage
+    Friend WithEvents TabPage2 As TabPage
     Private ReadOnly tabelasDados As New Dictionary(Of SecaoDados, TableLayoutPanel)
 
     Private Enum SecaoDados
@@ -1258,30 +1261,35 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabPageEquipamentos = New System.Windows.Forms.TabPage()
         Me.TabPageProfissionais = New System.Windows.Forms.TabPage()
         Me.profissionais = New System.Windows.Forms.DataGridView()
-        Me.aviso = New System.Windows.Forms.Label()
-        Me.historico = New System.Windows.Forms.DataGridView()
         Me.TabPageHistorico = New System.Windows.Forms.TabPage()
+        Me.historico = New System.Windows.Forms.DataGridView()
+        Me.aviso = New System.Windows.Forms.Label()
+        Me.TabControl2 = New System.Windows.Forms.TabControl()
+        Me.TabPage1 = New System.Windows.Forms.TabPage()
+        Me.TabPage2 = New System.Windows.Forms.TabPage()
         CType(Me.lista, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.TabControl1.SuspendLayout()
         Me.TabPageIdentificacao.SuspendLayout()
         Me.TabPageProfissionais.SuspendLayout()
         CType(Me.profissionais, System.ComponentModel.ISupportInitialize).BeginInit()
-        CType(Me.historico, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.TabPageHistorico.SuspendLayout()
+        CType(Me.historico, System.ComponentModel.ISupportInitialize).BeginInit()
+        Me.TabControl2.SuspendLayout()
+        Me.TabPage1.SuspendLayout()
         Me.SuspendLayout()
         '
         'atualizar
         '
-        Me.atualizar.Location = New System.Drawing.Point(12, 12)
+        Me.atualizar.Location = New System.Drawing.Point(7, 6)
         Me.atualizar.Name = "atualizar"
-        Me.atualizar.Size = New System.Drawing.Size(120, 23)
+        Me.atualizar.Size = New System.Drawing.Size(116, 23)
         Me.atualizar.TabIndex = 0
         Me.atualizar.Text = "Buscar solicitações"
         Me.atualizar.UseVisualStyleBackColor = True
         '
         'filtros
         '
-        Me.filtros.Location = New System.Drawing.Point(194, 14)
+        Me.filtros.Location = New System.Drawing.Point(185, 8)
         Me.filtros.Name = "filtros"
         Me.filtros.Size = New System.Drawing.Size(217, 20)
         Me.filtros.TabIndex = 2
@@ -1289,7 +1297,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         'Label1
         '
         Me.Label1.AutoSize = True
-        Me.Label1.Location = New System.Drawing.Point(138, 17)
+        Me.Label1.Location = New System.Drawing.Point(129, 11)
         Me.Label1.Name = "Label1"
         Me.Label1.Size = New System.Drawing.Size(55, 13)
         Me.Label1.TabIndex = 3
@@ -1301,7 +1309,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.lista.AllowUserToDeleteRows = False
         Me.lista.AllowUserToOrderColumns = True
         Me.lista.AllowUserToResizeRows = False
-        Me.lista.Anchor = System.Windows.Forms.AnchorStyles.Top
+        Me.lista.Anchor = System.Windows.Forms.AnchorStyles.None
         Me.lista.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill
         Me.lista.BackgroundColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
         Me.lista.BorderStyle = System.Windows.Forms.BorderStyle.None
@@ -1325,7 +1333,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         DataGridViewCellStyle2.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
         Me.lista.DefaultCellStyle = DataGridViewCellStyle2
         Me.lista.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnF2
-        Me.lista.Location = New System.Drawing.Point(12, 40)
+        Me.lista.Location = New System.Drawing.Point(7, 35)
         Me.lista.MultiSelect = False
         Me.lista.Name = "lista"
         Me.lista.ReadOnly = True
@@ -1342,7 +1350,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.lista.RowHeadersWidthSizeMode = System.Windows.Forms.DataGridViewRowHeadersWidthSizeMode.DisableResizing
         Me.lista.ScrollBars = System.Windows.Forms.ScrollBars.Vertical
         Me.lista.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect
-        Me.lista.Size = New System.Drawing.Size(759, 187)
+        Me.lista.Size = New System.Drawing.Size(751, 187)
         Me.lista.TabIndex = 56
         Me.lista.TabStop = False
         '
@@ -1357,10 +1365,10 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabControl1.Controls.Add(Me.TabPageEquipamentos)
         Me.TabControl1.Controls.Add(Me.TabPageProfissionais)
         Me.TabControl1.Controls.Add(Me.TabPageHistorico)
-        Me.TabControl1.Location = New System.Drawing.Point(12, 234)
+        Me.TabControl1.Location = New System.Drawing.Point(3, 228)
         Me.TabControl1.Name = "TabControl1"
         Me.TabControl1.SelectedIndex = 0
-        Me.TabControl1.Size = New System.Drawing.Size(759, 318)
+        Me.TabControl1.Size = New System.Drawing.Size(759, 305)
         Me.TabControl1.TabIndex = 57
         '
         'TabPageIdentificacao
@@ -1370,7 +1378,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabPageIdentificacao.Location = New System.Drawing.Point(4, 22)
         Me.TabPageIdentificacao.Name = "TabPageIdentificacao"
         Me.TabPageIdentificacao.Padding = New System.Windows.Forms.Padding(3)
-        Me.TabPageIdentificacao.Size = New System.Drawing.Size(858, 292)
+        Me.TabPageIdentificacao.Size = New System.Drawing.Size(751, 279)
         Me.TabPageIdentificacao.TabIndex = 0
         Me.TabPageIdentificacao.Text = "Identificação"
         '
@@ -1381,14 +1389,14 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.respostas.Multiline = True
         Me.respostas.Name = "respostas"
         Me.respostas.ScrollBars = System.Windows.Forms.ScrollBars.Vertical
-        Me.respostas.Size = New System.Drawing.Size(852, 286)
+        Me.respostas.Size = New System.Drawing.Size(745, 273)
         Me.respostas.TabIndex = 0
         '
         'TabPageVigSanitaria
         '
         Me.TabPageVigSanitaria.Location = New System.Drawing.Point(4, 22)
         Me.TabPageVigSanitaria.Name = "TabPageVigSanitaria"
-        Me.TabPageVigSanitaria.Size = New System.Drawing.Size(858, 292)
+        Me.TabPageVigSanitaria.Size = New System.Drawing.Size(751, 292)
         Me.TabPageVigSanitaria.TabIndex = 2
         Me.TabPageVigSanitaria.Text = "Vigilância sanitária"
         Me.TabPageVigSanitaria.UseVisualStyleBackColor = True
@@ -1397,7 +1405,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         Me.TabPageAtividades.Location = New System.Drawing.Point(4, 22)
         Me.TabPageAtividades.Name = "TabPageAtividades"
-        Me.TabPageAtividades.Size = New System.Drawing.Size(858, 292)
+        Me.TabPageAtividades.Size = New System.Drawing.Size(751, 292)
         Me.TabPageAtividades.TabIndex = 3
         Me.TabPageAtividades.Text = "Atividades"
         Me.TabPageAtividades.UseVisualStyleBackColor = True
@@ -1406,7 +1414,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         Me.TabPageCaracterizacao.Location = New System.Drawing.Point(4, 22)
         Me.TabPageCaracterizacao.Name = "TabPageCaracterizacao"
-        Me.TabPageCaracterizacao.Size = New System.Drawing.Size(858, 292)
+        Me.TabPageCaracterizacao.Size = New System.Drawing.Size(751, 292)
         Me.TabPageCaracterizacao.TabIndex = 4
         Me.TabPageCaracterizacao.Text = "Caracterização"
         Me.TabPageCaracterizacao.UseVisualStyleBackColor = True
@@ -1415,7 +1423,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         Me.TabPageInstFisicas.Location = New System.Drawing.Point(4, 22)
         Me.TabPageInstFisicas.Name = "TabPageInstFisicas"
-        Me.TabPageInstFisicas.Size = New System.Drawing.Size(858, 292)
+        Me.TabPageInstFisicas.Size = New System.Drawing.Size(751, 292)
         Me.TabPageInstFisicas.TabIndex = 5
         Me.TabPageInstFisicas.Text = "Instalações físicas"
         Me.TabPageInstFisicas.UseVisualStyleBackColor = True
@@ -1424,7 +1432,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         Me.TabPageServEspec.Location = New System.Drawing.Point(4, 22)
         Me.TabPageServEspec.Name = "TabPageServEspec"
-        Me.TabPageServEspec.Size = New System.Drawing.Size(858, 292)
+        Me.TabPageServEspec.Size = New System.Drawing.Size(751, 292)
         Me.TabPageServEspec.TabIndex = 6
         Me.TabPageServEspec.Text = "Serviços especializados"
         Me.TabPageServEspec.UseVisualStyleBackColor = True
@@ -1433,7 +1441,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         Me.TabPageEquipamentos.Location = New System.Drawing.Point(4, 22)
         Me.TabPageEquipamentos.Name = "TabPageEquipamentos"
-        Me.TabPageEquipamentos.Size = New System.Drawing.Size(858, 292)
+        Me.TabPageEquipamentos.Size = New System.Drawing.Size(751, 292)
         Me.TabPageEquipamentos.TabIndex = 7
         Me.TabPageEquipamentos.Text = "Equipamentos"
         Me.TabPageEquipamentos.UseVisualStyleBackColor = True
@@ -1445,7 +1453,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabPageProfissionais.Location = New System.Drawing.Point(4, 22)
         Me.TabPageProfissionais.Name = "TabPageProfissionais"
         Me.TabPageProfissionais.Padding = New System.Windows.Forms.Padding(3)
-        Me.TabPageProfissionais.Size = New System.Drawing.Size(858, 292)
+        Me.TabPageProfissionais.Size = New System.Drawing.Size(751, 292)
         Me.TabPageProfissionais.TabIndex = 1
         Me.TabPageProfissionais.Text = "Profissionais"
         '
@@ -1501,14 +1509,15 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.profissionais.TabIndex = 57
         Me.profissionais.TabStop = False
         '
-        'aviso
+        'TabPageHistorico
         '
-        Me.aviso.AutoSize = True
-        Me.aviso.Location = New System.Drawing.Point(16, 555)
-        Me.aviso.Name = "aviso"
-        Me.aviso.Size = New System.Drawing.Size(39, 13)
-        Me.aviso.TabIndex = 58
-        Me.aviso.Text = "Label2"
+        Me.TabPageHistorico.Controls.Add(Me.historico)
+        Me.TabPageHistorico.Location = New System.Drawing.Point(4, 22)
+        Me.TabPageHistorico.Name = "TabPageHistorico"
+        Me.TabPageHistorico.Size = New System.Drawing.Size(751, 292)
+        Me.TabPageHistorico.TabIndex = 8
+        Me.TabPageHistorico.Text = "Histórico"
+        Me.TabPageHistorico.UseVisualStyleBackColor = True
         '
         'historico
         '
@@ -1561,25 +1570,55 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.historico.TabIndex = 59
         Me.historico.TabStop = False
         '
-        'TabPageHistorico
+        'aviso
         '
-        Me.TabPageHistorico.Controls.Add(Me.historico)
-        Me.TabPageHistorico.Location = New System.Drawing.Point(4, 22)
-        Me.TabPageHistorico.Name = "TabPageHistorico"
-        Me.TabPageHistorico.Size = New System.Drawing.Size(751, 292)
-        Me.TabPageHistorico.TabIndex = 8
-        Me.TabPageHistorico.Text = "Histórico"
-        Me.TabPageHistorico.UseVisualStyleBackColor = True
+        Me.aviso.AutoSize = True
+        Me.aviso.Location = New System.Drawing.Point(16, 577)
+        Me.aviso.Name = "aviso"
+        Me.aviso.Size = New System.Drawing.Size(39, 13)
+        Me.aviso.TabIndex = 58
+        Me.aviso.Text = "Label2"
+        '
+        'TabControl2
+        '
+        Me.TabControl2.Controls.Add(Me.TabPage1)
+        Me.TabControl2.Controls.Add(Me.TabPage2)
+        Me.TabControl2.Location = New System.Drawing.Point(12, 12)
+        Me.TabControl2.Name = "TabControl2"
+        Me.TabControl2.SelectedIndex = 0
+        Me.TabControl2.Size = New System.Drawing.Size(774, 561)
+        Me.TabControl2.TabIndex = 59
+        '
+        'TabPage1
+        '
+        Me.TabPage1.BackColor = System.Drawing.SystemColors.Control
+        Me.TabPage1.Controls.Add(Me.atualizar)
+        Me.TabPage1.Controls.Add(Me.filtros)
+        Me.TabPage1.Controls.Add(Me.TabControl1)
+        Me.TabPage1.Controls.Add(Me.Label1)
+        Me.TabPage1.Controls.Add(Me.lista)
+        Me.TabPage1.Location = New System.Drawing.Point(4, 22)
+        Me.TabPage1.Name = "TabPage1"
+        Me.TabPage1.Padding = New System.Windows.Forms.Padding(3)
+        Me.TabPage1.Size = New System.Drawing.Size(766, 535)
+        Me.TabPage1.TabIndex = 0
+        Me.TabPage1.Text = "Solicitações CNES"
+        '
+        'TabPage2
+        '
+        Me.TabPage2.BackColor = System.Drawing.SystemColors.Control
+        Me.TabPage2.Location = New System.Drawing.Point(4, 22)
+        Me.TabPage2.Name = "TabPage2"
+        Me.TabPage2.Padding = New System.Windows.Forms.Padding(3)
+        Me.TabPage2.Size = New System.Drawing.Size(766, 535)
+        Me.TabPage2.TabIndex = 1
+        Me.TabPage2.Text = "Movimentação equipes"
         '
         'FormCNESConsultaOnline
         '
-        Me.ClientSize = New System.Drawing.Size(785, 579)
+        Me.ClientSize = New System.Drawing.Size(799, 599)
+        Me.Controls.Add(Me.TabControl2)
         Me.Controls.Add(Me.aviso)
-        Me.Controls.Add(Me.TabControl1)
-        Me.Controls.Add(Me.lista)
-        Me.Controls.Add(Me.Label1)
-        Me.Controls.Add(Me.filtros)
-        Me.Controls.Add(Me.atualizar)
         Me.Icon = CType(resources.GetObject("$this.Icon"), System.Drawing.Icon)
         Me.MaximizeBox = False
         Me.Name = "FormCNESConsultaOnline"
@@ -1589,8 +1628,11 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabPageIdentificacao.PerformLayout()
         Me.TabPageProfissionais.ResumeLayout(False)
         CType(Me.profissionais, System.ComponentModel.ISupportInitialize).EndInit()
-        CType(Me.historico, System.ComponentModel.ISupportInitialize).EndInit()
         Me.TabPageHistorico.ResumeLayout(False)
+        CType(Me.historico, System.ComponentModel.ISupportInitialize).EndInit()
+        Me.TabControl2.ResumeLayout(False)
+        Me.TabPage1.ResumeLayout(False)
+        Me.TabPage1.PerformLayout()
         Me.ResumeLayout(False)
         Me.PerformLayout()
 
