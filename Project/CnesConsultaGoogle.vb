@@ -30,8 +30,42 @@ Friend NotInheritable Class CnesDetalhe
     Public ReadOnly Property Profissionais As New List(Of String())
 End Class
 
+Friend NotInheritable Class CnesMovimentacao
+    Public Property Linha As Integer
+    Public Property Protocolo As String
+    Public Property RegistradoEm As String
+    Public Property Cpf As String
+    Public Property Nome As String
+    Public Property DataInicio As String
+    Public Property EquipeAtualUnidade As String
+    Public Property EquipeAtualNome As String
+    Public Property EquipeAtualIne As String
+    Public Property EquipeAtualCnes As String
+    Public Property NovaEquipeUnidade As String
+    Public Property NovaEquipeNome As String
+    Public Property NovaEquipeIne As String
+    Public Property NovaEquipeCnes As String
+    Public Property CboCodigo As String
+    Public Property CboDescricao As String
+    Public Property CargaHorariaSemanal As Decimal
+    Public Property FormaContratoEstabelecimentoCodigo As String
+    Public Property FormaContratoEstabelecimentoDescricao As String
+    Public Property FormaContratoEmpregadorCodigo As String
+    Public Property FormaContratoEmpregadorDescricao As String
+    Public Property DetalhamentoCodigo As String
+    Public Property DetalhamentoDescricao As String
+    Public Property JsonOriginal As String
+
+    Public ReadOnly Property Chave As String
+        Get
+            Return If(Protocolo, String.Empty).Trim() & "|" & If(Cpf, String.Empty).Trim()
+        End Get
+    End Property
+End Class
+
 Friend NotInheritable Class CnesConsultaGoogle
     Private Const Planilha As String = "1ivDACdyLEbARic2CbB7dgFBM8tEGGFJlD3PeJxyRit4"
+    Private Const PlanilhaMovimentacoes As String = "15l89wJWOQcjW2kAFJDIqdeZOAVWpbnPaweVqM8O_cXI"
     Private Const Escopo As String = "https://www.googleapis.com/auth/spreadsheets.readonly"
     Private Shared ReadOnly Http As New HttpClient(New HttpClientHandler With {.AllowAutoRedirect = False}) With {.Timeout = TimeSpan.FromSeconds(30)}
     Private ReadOnly cliente As HttpClient
@@ -82,8 +116,10 @@ Friend NotInheritable Class CnesConsultaGoogle
         Return Await autorizacao.GetAccessTokenForRequestAsync(Nothing, ct).ConfigureAwait(False)
     End Function
 
-    Private Async Function LerAsync(ct As CancellationToken, ParamArray intervalos As String()) As Task(Of JArray())
-        Dim url = "https://sheets.googleapis.com/v4/spreadsheets/" & Planilha & "/values:batchGet?valueRenderOption=FORMATTED_VALUE&majorDimension=ROWS&" &
+    Private Async Function LerPlanilhaAsync(planilhaId As String,
+                                             ct As CancellationToken,
+                                             ParamArray intervalos As String()) As Task(Of JArray())
+        Dim url = "https://sheets.googleapis.com/v4/spreadsheets/" & planilhaId & "/values:batchGet?valueRenderOption=FORMATTED_VALUE&majorDimension=ROWS&" &
             String.Join("&", intervalos.Select(Function(i) "ranges=" & Uri.EscapeDataString(i)))
         Using req As New HttpRequestMessage(HttpMethod.Get, url)
             req.Headers.Authorization = New AuthenticationHeaderValue("Bearer", Await tokenProvider(ct).ConfigureAwait(False))
@@ -105,6 +141,11 @@ Friend NotInheritable Class CnesConsultaGoogle
                 Return dados.Select(Function(d) If(TryCast(d("values"), JArray), New JArray())).ToArray()
             End Using
         End Using
+    End Function
+
+    Private Async Function LerAsync(ct As CancellationToken,
+                                    ParamArray intervalos As String()) As Task(Of JArray())
+        Return Await LerPlanilhaAsync(Planilha, ct, intervalos).ConfigureAwait(False)
     End Function
 
     Private Shared Function Valor(linhas As JArray, l As Integer, col As Integer) As String
@@ -139,6 +180,78 @@ Friend NotInheritable Class CnesConsultaGoogle
                 .Telefone = ExtrairTelefone(Valor(v(4), i, 0)), .Protocolo = Valor(v(5), i, 0)})
         Next
         Return itens
+    End Function
+
+    Public Async Function ListarMovimentacoesAsync(ct As CancellationToken) As Task(Of List(Of CnesMovimentacao))
+        Dim v = Await LerPlanilhaAsync(PlanilhaMovimentacoes, ct, "Movimentações!S1:S").ConfigureAwait(False)
+        Cabecalho(v(0), "Respostas completas (JSON)")
+
+        Dim itens As New List(Of CnesMovimentacao)
+        For i = 1 To v(0).Count - 1
+            Dim json = Valor(v(0), i, 0)
+            If String.IsNullOrWhiteSpace(json) Then Continue For
+
+            Dim raiz As JObject
+            Try
+                raiz = JObject.Parse(json)
+            Catch ex As JsonReaderException
+                Throw New InvalidOperationException("O JSON da movimentação na linha " & (i + 1).ToString(CultureInfo.InvariantCulture) & " é inválido.", ex)
+            End Try
+
+            Dim profissionais = TryCast(raiz("profissionais"), JArray)
+            If profissionais Is Nothing OrElse profissionais.Count = 0 Then Continue For
+
+            For Each profissional As JObject In profissionais.OfType(Of JObject)()
+                Dim item As New CnesMovimentacao With {
+                    .Linha = i + 1,
+                    .Protocolo = TextoJson(raiz, "protocolo"),
+                    .RegistradoEm = TextoJson(raiz, "registradoEm"),
+                    .Cpf = TextoJson(profissional, "cpf"),
+                    .Nome = TextoJson(profissional, "nome"),
+                    .DataInicio = TextoJson(profissional, "dataInicio"),
+                    .EquipeAtualUnidade = TextoJson(profissional, "equipeAtual", "unidade"),
+                    .EquipeAtualNome = TextoJson(profissional, "equipeAtual", "nome"),
+                    .EquipeAtualIne = TextoJson(profissional, "equipeAtual", "ine"),
+                    .EquipeAtualCnes = TextoJson(profissional, "equipeAtual", "cnes"),
+                    .NovaEquipeUnidade = TextoJson(profissional, "novaEquipe", "unidade"),
+                    .NovaEquipeNome = TextoJson(profissional, "novaEquipe", "nome"),
+                    .NovaEquipeIne = TextoJson(profissional, "novaEquipe", "ine"),
+                    .NovaEquipeCnes = TextoJson(profissional, "novaEquipe", "cnes"),
+                    .CboCodigo = TextoJson(profissional, "cbo", "codigo"),
+                    .CboDescricao = TextoJson(profissional, "cbo", "descricao"),
+                    .FormaContratoEstabelecimentoCodigo = TextoJson(profissional, "vinculo", "estabelecimento", "codigo"),
+                    .FormaContratoEstabelecimentoDescricao = TextoJson(profissional, "vinculo", "estabelecimento", "descricao"),
+                    .FormaContratoEmpregadorCodigo = TextoJson(profissional, "vinculo", "empregador", "codigo"),
+                    .FormaContratoEmpregadorDescricao = TextoJson(profissional, "vinculo", "empregador", "descricao"),
+                    .DetalhamentoCodigo = TextoJson(profissional, "vinculo", "detalhamento", "codigo"),
+                    .DetalhamentoDescricao = TextoJson(profissional, "vinculo", "detalhamento", "descricao"),
+                    .JsonOriginal = json
+                }
+
+                Dim carga = profissional("cargaHorariaSemanal")
+                If carga IsNot Nothing AndAlso carga.Type <> JTokenType.Null Then
+                    Dim cargaHoraria As Decimal
+                    If Decimal.TryParse(carga.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, cargaHoraria) Then
+                        item.CargaHorariaSemanal = cargaHoraria
+                    End If
+                End If
+
+                itens.Add(item)
+            Next
+        Next
+
+        Return itens
+    End Function
+
+    Private Shared Function TextoJson(objeto As JObject, ParamArray caminho As String()) As String
+        Dim atual As JToken = objeto
+        For Each parte In caminho
+            If atual Is Nothing OrElse atual.Type <> JTokenType.Object Then Return String.Empty
+            atual = atual(parte)
+        Next
+
+        If atual Is Nothing OrElse atual.Type = JTokenType.Null Then Return String.Empty
+        Return atual.ToString().Trim()
     End Function
 
     Private Shared Function ExtrairContato(respostas As String) As String

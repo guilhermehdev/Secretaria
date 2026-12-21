@@ -342,6 +342,43 @@ Public NotInheritable Class CnesFirebird
     End Function
 
     ''' <summary>
+    ''' Lista as equipes ativas de todos os estabelecimentos para os combos de
+    ''' movimentação de servidores. A mesma origem é usada pelo cadastro CNES.
+    ''' </summary>
+    Public Shared Function ConsultarTodasEquipes() As DataTable
+        Dim tabela As New DataTable()
+
+        Const sql As String =
+            "SELECT " &
+            "g.SEQ_EQUIPE AS SEQ_EQUIPE, " &
+            "COALESCE(i.INE, g.CO_EQUIPE) AS INE, " &
+            "e.CNES AS CNES, " &
+            "e.NOME_FANTA AS ESTABELECIMENTO, " &
+            "g.NM_REFERENCIA AS NOME_EQUIPE, " &
+            "g.TP_EQUIPE AS CODIGO_TIPO_EQUIPE, " &
+            "t.DS_EQUIPE AS TIPO_EQUIPE " &
+            "FROM LFCES037 g " &
+            "INNER JOIN LFCES004 e ON e.UNIDADE_ID = g.UNIDADE_ID " &
+            "LEFT JOIN LFCES060 i ON i.SEQ_EQUIPE = g.SEQ_EQUIPE " &
+            "LEFT JOIN NFCES046 t ON t.TP_EQUIPE = g.TP_EQUIPE " &
+            "WHERE g.DT_DESATIVACAO IS NULL " &
+            "AND (e.STATUS = '1' OR (e.STATUS IS NULL AND e.STATUSMOV = '1')) " &
+            "ORDER BY e.NOME_FANTA, g.NM_REFERENCIA, g.SEQ_EQUIPE"
+
+        Using conexao As New FbConnection(ObterStringConexao())
+            conexao.Open()
+            Using comando As New FbCommand(sql, conexao)
+                Using adaptador As New FbDataAdapter(comando)
+                    adaptador.Fill(tabela)
+                End Using
+            End Using
+        End Using
+
+        LimparValoresTexto(tabela)
+        Return tabela
+    End Function
+
+    ''' <summary>
     ''' Retorna os estabelecimentos diretamente da tabela LFCES004.
     ''' UNIDADE_ID é a chave usada pelo vínculo em LFCES021 e, por isso, é
     ''' mantida como ValueMember no combo da tela.

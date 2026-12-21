@@ -16,7 +16,9 @@ Friend NotInheritable Class FormCNESConsultaOnline
     Private ReadOnly cadastroStatus As New CnesCadastroStatusRepository()
     Private ReadOnly tempoVida As New CancellationTokenSource()
     Private itens As New List(Of CnesSolicitacao)
+    Private movimentacoes As New List(Of CnesMovimentacao)
     Private statusPorProtocolo As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+    Private statusPorMovimentacao As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
     Private atualizandoStatus As Boolean
     Private Shared ReadOnly StatusDisponiveis() As String = {
         "PENDENTE", "CONCLUIDO", "CANCELADO", "EXCLUIDO"
@@ -24,6 +26,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
     Private Shared ReadOnly StatusConhecidos() As String = {
         "PENDENTE", "CONCLUIDO", "ERRO", "CANCELADO", "EXCLUIDO"
     }
+    Private Const StatusExcluidoDefinitivamente As String = "__EXCLUIDO_DEFINITIVO__"
     Friend WithEvents atualizar As Button
     Friend WithEvents filtros As TextBox
     Friend WithEvents Label1 As Label
@@ -46,6 +49,41 @@ Friend NotInheritable Class FormCNESConsultaOnline
     Friend WithEvents TabControl2 As TabControl
     Friend WithEvents TabPage1 As TabPage
     Friend WithEvents TabPage2 As TabPage
+    Friend WithEvents btBuscarMovimento As Button
+    Friend WithEvents dgMovimentos As DataGridView
+    Friend WithEvents TabControl3 As TabControl
+    Friend WithEvents TabPage3 As TabPage
+    Friend WithEvents btSalvarMovimento As Button
+    Friend WithEvents GroupBox3 As GroupBox
+    Friend WithEvents GroupBox4 As GroupBox
+    Friend WithEvents Label9 As Label
+    Friend WithEvents NumericOutros As NumericUpDown
+    Friend WithEvents Label10 As Label
+    Friend WithEvents NumericHosp As NumericUpDown
+    Friend WithEvents Label11 As Label
+    Friend WithEvents numericAMB As NumericUpDown
+    Friend WithEvents ComboBox1 As ComboBox
+    Friend WithEvents Label8 As Label
+    Friend WithEvents cbFormaContratoEstab As ComboBox
+    Friend WithEvents Label252 As Label
+    Friend WithEvents Label6 As Label
+    Friend WithEvents cbcbFormaContratoEmpreg As ComboBox
+    Friend WithEvents cbDetalhamento As ComboBox
+    Friend WithEvents Label7 As Label
+    Friend WithEvents GroupBox2 As GroupBox
+    Friend WithEvents Label5 As Label
+    Friend WithEvents cbNovaEquipe As ComboBox
+    Friend WithEvents Label4 As Label
+    Friend WithEvents cbEquipeAtual As ComboBox
+    Friend WithEvents DateTimePicker1 As DateTimePicker
+    Friend WithEvents Label3 As Label
+    Friend WithEvents GroupBox1 As GroupBox
+    Friend WithEvents tbNome As TextBox
+    Friend WithEvents Label2 As Label
+    Friend WithEvents mtbCPF As MaskedTextBox
+    Friend WithEvents tbCPF As Label
+    Friend WithEvents TabPage4 As TabPage
+    Friend WithEvents historicoMovimentos As DataGridView
     Private ReadOnly tabelasDados As New Dictionary(Of SecaoDados, TableLayoutPanel)
 
     Private Enum SecaoDados
@@ -77,23 +115,35 @@ Friend NotInheritable Class FormCNESConsultaOnline
         ConfigurarAbasDados()
         Colunas(lista, "Protocolo", "Recebido em", "Unidade", "Contato", "Telefone")
         Colunas(historico, "Protocolo", "Recebido em", "Unidade", "Contato", "Telefone")
-        ConfigurarColunasDeControle(lista, True)
+        ConfigurarColunasDeControle(lista, False)
         ConfigurarColunasDeControle(historico, False)
         PrepararGradeComStatus(lista)
         PrepararGradeComStatus(historico)
         lista.EditMode = DataGridViewEditMode.EditOnEnter
         historico.EditMode = DataGridViewEditMode.EditOnEnter
         Colunas(profissionais, "CPF", "Nome completo", "CBO", "Conselho", "Horas", "Estabelecimento", "Empregador", "Detalhamento", "CNPJ empregador")
+        ConfigurarGridMovimentos()
+        ConfigurarGridHistoricoMovimentos()
+        CarregarCombosMovimentacao()
+        LimparCamposMovimentacao()
 
         AddHandler atualizar.Click, AddressOf Buscar
+        AddHandler btBuscarMovimento.Click, AddressOf BuscarMovimentacoes
+        AddHandler btSalvarMovimento.Click, AddressOf SalvarMovimento
+        AddHandler dgMovimentos.CellClick, AddressOf MovimentoCellClick
+        AddHandler dgMovimentos.CurrentCellDirtyStateChanged, AddressOf ListaCurrentCellDirtyStateChanged
+        AddHandler historicoMovimentos.CellClick, AddressOf MovimentoCellClick
+        AddHandler historicoMovimentos.CurrentCellDirtyStateChanged, AddressOf ListaCurrentCellDirtyStateChanged
+        AddHandler cbFormaContratoEstab.SelectionChangeCommitted, AddressOf MovimentoContratoEstabChanged
+        AddHandler cbcbFormaContratoEmpreg.SelectionChangeCommitted, AddressOf MovimentoContratoEmpregChanged
         AddHandler lista.CellClick, AddressOf GradeCellClick
         AddHandler historico.CellClick, AddressOf GradeCellClick
         AddHandler lista.CurrentCellDirtyStateChanged, AddressOf ListaCurrentCellDirtyStateChanged
         AddHandler historico.CurrentCellDirtyStateChanged, AddressOf ListaCurrentCellDirtyStateChanged
         AddHandler lista.CellValueChanged, AddressOf ListaCellValueChanged
         AddHandler historico.CellValueChanged, AddressOf ListaCellValueChanged
-        AddHandler lista.CellContentClick, AddressOf ListaCellContentClick
-        AddHandler historico.CellContentClick, AddressOf ListaCellContentClick
+        AddHandler dgMovimentos.CellValueChanged, AddressOf MovimentoCellValueChanged
+        AddHandler historicoMovimentos.CellValueChanged, AddressOf MovimentoCellValueChanged
         AddHandler lista.SelectionChanged, AddressOf GradeSelectionChanged
         AddHandler historico.SelectionChanged, AddressOf GradeSelectionChanged
         AddHandler filtros.TextChanged, Sub(s, e) Filtrar()
@@ -173,6 +223,35 @@ Friend NotInheritable Class FormCNESConsultaOnline
 
         Dim statusAnterior = If(statusPorProtocolo.ContainsKey(item.Protocolo), statusPorProtocolo(item.Protocolo), "PENDENTE")
         Try
+            If novoStatus.Equals("EXCLUIDO", StringComparison.OrdinalIgnoreCase) Then
+                Dim confirmacao = MessageBox.Show(
+                    "Deseja apagar definitivamente esta solicitação do banco de dados?" &
+                    Environment.NewLine & Environment.NewLine &
+                    "Protocolo: " & item.Protocolo &
+                    Environment.NewLine & Environment.NewLine &
+                    "A solicitação original da planilha não será alterada." &
+                    Environment.NewLine &
+                    "Esta ação não poderá ser desfeita.",
+                    "Excluir solicitação definitivamente",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning)
+
+                If confirmacao <> DialogResult.Yes Then
+                    atualizandoStatus = True
+                    g.Rows(e.RowIndex).Cells("colStatus").Value = statusAnterior
+                    atualizandoStatus = False
+                    Return
+                End If
+
+                cadastroStatus.ExcluirSolicitacaoDefinitivamente(item.Protocolo)
+                statusPorProtocolo.Remove(item.Protocolo)
+                itens.RemoveAll(Function(solicitacao) solicitacao IsNot Nothing AndAlso
+                    solicitacao.Protocolo.Equals(item.Protocolo, StringComparison.OrdinalIgnoreCase))
+                Filtrar()
+                aviso.Text = "Solicitação excluída definitivamente do banco de dados."
+                Return
+            End If
+
             cadastroStatus.AtualizarStatusManual(item.Protocolo, novoStatus, Environment.UserName)
             statusPorProtocolo(item.Protocolo) = novoStatus
             If Not IsDisposed Then
@@ -1158,9 +1237,10 @@ Friend NotInheritable Class FormCNESConsultaOnline
         For Each item In itens
             If item.Protocolo.IndexOf(busca, StringComparison.OrdinalIgnoreCase) < 0 AndAlso item.Unidade.IndexOf(busca, StringComparison.CurrentCultureIgnoreCase) < 0 Then Continue For
             Dim status = StatusDaSolicitacao(item)
+            If status.Equals(StatusExcluidoDefinitivamente, StringComparison.OrdinalIgnoreCase) Then Continue For
             historico.Rows(historico.Rows.Add(item.Protocolo, item.Recebido, item.Unidade, item.Contato, item.Telefone, status)).Tag = item
             If status = "PENDENTE" Then
-                lista.Rows(lista.Rows.Add(item.Protocolo, item.Recebido, item.Unidade, item.Contato, item.Telefone, status, "Excluir")).Tag = item
+                lista.Rows(lista.Rows.Add(item.Protocolo, item.Recebido, item.Unidade, item.Contato, item.Telefone, status)).Tag = item
             End If
         Next
         lista.ClearSelection()
@@ -1170,13 +1250,18 @@ Friend NotInheritable Class FormCNESConsultaOnline
 
     Private Function StatusDaSolicitacao(item As CnesSolicitacao) As String
         If item IsNot Nothing AndAlso statusPorProtocolo.ContainsKey(item.Protocolo) AndAlso
-           StatusConhecidos.Contains(statusPorProtocolo(item.Protocolo)) Then
+           (StatusConhecidos.Contains(statusPorProtocolo(item.Protocolo)) OrElse
+            statusPorProtocolo(item.Protocolo).Equals(StatusExcluidoDefinitivamente, StringComparison.OrdinalIgnoreCase)) Then
             Return statusPorProtocolo(item.Protocolo)
         End If
         Return "PENDENTE"
     End Function
 
     Private Async Sub Buscar(sender As Object, e As EventArgs)
+        Await CarregarSolicitacoesAsync()
+    End Sub
+
+    Private Async Function CarregarSolicitacoesAsync() As Task
         Await ExecutarAsync(Async Function(ct)
                                 itens.Clear()
                                 lista.Rows.Clear()
@@ -1186,7 +1271,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
                                 statusPorProtocolo = cadastroStatus.Sincronizar(itens)
                                 If Not IsDisposed Then Filtrar()
                             End Function)
-    End Sub
+    End Function
 
     Private Async Sub Detalhar(sender As Object, e As EventArgs)
         Dim g = TryCast(sender, DataGridView)
@@ -1201,6 +1286,566 @@ Friend NotInheritable Class FormCNESConsultaOnline
                                 aviso.Text = detalhe.Profissionais.Count.ToString() & " vínculo(s) confirmados na planilha."
                             End Function)
     End Sub
+
+    Private Sub ConfigurarGridMovimentos()
+        ConfigurarGradeMovimentacoes(dgMovimentos)
+    End Sub
+
+    Private Sub ConfigurarGridHistoricoMovimentos()
+        ConfigurarGradeMovimentacoes(historicoMovimentos)
+    End Sub
+
+    Private Sub ConfigurarGradeMovimentacoes(g As DataGridView)
+        Colunas(g, "Protocolo", "CPF", "Nome", "Equipe atual", "Nova equipe", "Data de início")
+
+        Dim status As New DataGridViewComboBoxColumn With {
+            .Name = "colStatusMovimento",
+            .HeaderText = "Status",
+            .MinimumWidth = 110,
+            .FlatStyle = FlatStyle.Flat,
+            .DisplayStyle = DataGridViewComboBoxDisplayStyle.DropDownButton,
+            .SortMode = DataGridViewColumnSortMode.NotSortable
+        }
+        status.Items.AddRange(StatusDisponiveis.Cast(Of Object)().ToArray())
+        g.Columns.Add(status)
+
+        g.ReadOnly = False
+        For Each coluna As DataGridViewColumn In g.Columns
+            coluna.ReadOnly = True
+        Next
+        g.Columns("colStatusMovimento").ReadOnly = False
+        g.EditMode = DataGridViewEditMode.EditOnEnter
+        g.ScrollBars = ScrollBars.Both
+        g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+    End Sub
+
+    Private Sub CarregarCombosMovimentacao()
+        Try
+            Dim cbos = CnesFirebird.ConsultarCBOS()
+            ComboBox1.DataSource = cbos
+            ComboBox1.DisplayMember = "DESCRICAO"
+            ComboBox1.ValueMember = "COD_CBO"
+            ComboBox1.SelectedIndex = -1
+
+            Dim equipes = CnesFirebird.ConsultarTodasEquipes()
+            If Not equipes.Columns.Contains("DESCRICAO_EQUIPE") Then
+                equipes.Columns.Add("DESCRICAO_EQUIPE", GetType(String))
+            End If
+            For Each linha As DataRow In equipes.Rows
+                Dim nome = Convert.ToString(linha("NOME_EQUIPE")).Trim()
+                Dim ine = Convert.ToString(linha("INE")).Trim()
+                Dim cnes = Convert.ToString(linha("CNES")).Trim()
+                Dim estabelecimento = Convert.ToString(linha("ESTABELECIMENTO")).Trim()
+                linha("DESCRICAO_EQUIPE") = nome &
+                    If(String.IsNullOrWhiteSpace(ine), "", " - INE: " & ine) &
+                    If(String.IsNullOrWhiteSpace(cnes), "", " - CNES: " & cnes) &
+                    If(String.IsNullOrWhiteSpace(estabelecimento), "", " - " & estabelecimento)
+            Next
+
+            ConfigurarComboEquipes(cbEquipeAtual, equipes.Copy())
+            ConfigurarComboEquipes(cbNovaEquipe, equipes)
+            CarregarFormasContratoMovimentacao()
+        Catch ex As Exception
+            aviso.Text = "Não foi possível carregar os combos do CNES: " & ex.Message
+        End Try
+    End Sub
+
+    Private Shared Sub ConfigurarComboEquipes(combo As ComboBox, dados As DataTable)
+        combo.DataSource = dados
+        combo.DisplayMember = "DESCRICAO_EQUIPE"
+        combo.ValueMember = "INE"
+        combo.SelectedIndex = -1
+    End Sub
+
+    Private Sub CarregarFormasContratoMovimentacao()
+        Dim formas = CnesFirebird.ConsultarFormasContratacaoEstabelecimento()
+        cbFormaContratoEstab.DataSource = formas
+        cbFormaContratoEstab.DisplayMember = "DESCRICAO"
+        cbFormaContratoEstab.ValueMember = "CODIGO"
+        cbFormaContratoEstab.SelectedIndex = -1
+
+        cbcbFormaContratoEmpreg.DataSource = Nothing
+        cbDetalhamento.DataSource = Nothing
+        cbcbFormaContratoEmpreg.SelectedIndex = -1
+        cbDetalhamento.SelectedIndex = -1
+    End Sub
+
+    Private Sub MovimentoContratoEstabChanged(sender As Object, e As EventArgs)
+        Dim codigo = ObterValorComboMovimentacao(cbFormaContratoEstab, String.Empty)
+        If String.IsNullOrWhiteSpace(codigo) Then Return
+
+        Try
+            Dim formas = CnesFirebird.ConsultarFormasContratacaoEmpregador(codigo)
+            cbcbFormaContratoEmpreg.DataSource = formas
+            cbcbFormaContratoEmpreg.DisplayMember = "DESCRICAO"
+            cbcbFormaContratoEmpreg.ValueMember = "CODIGO"
+            cbcbFormaContratoEmpreg.SelectedIndex = -1
+            cbDetalhamento.DataSource = Nothing
+            cbDetalhamento.SelectedIndex = -1
+        Catch ex As Exception
+            aviso.Text = "Não foi possível carregar os vínculos do empregador: " & ex.Message
+        End Try
+    End Sub
+
+    Private Sub MovimentoContratoEmpregChanged(sender As Object, e As EventArgs)
+        Dim codigoEstabelecimento = ObterValorComboMovimentacao(cbFormaContratoEstab, String.Empty)
+        Dim codigoEmpregador = ObterValorComboMovimentacao(cbcbFormaContratoEmpreg, String.Empty)
+        If String.IsNullOrWhiteSpace(codigoEstabelecimento) OrElse
+           String.IsNullOrWhiteSpace(codigoEmpregador) Then Return
+
+        Try
+            Dim detalhamentos = CnesFirebird.ConsultarDetalhamentosVinculo(codigoEstabelecimento, codigoEmpregador)
+            cbDetalhamento.DataSource = detalhamentos
+            cbDetalhamento.DisplayMember = "DESCRICAO"
+            cbDetalhamento.ValueMember = "CODIGO"
+            cbDetalhamento.SelectedIndex = -1
+        Catch ex As Exception
+            aviso.Text = "Não foi possível carregar os detalhamentos do vínculo: " & ex.Message
+        End Try
+    End Sub
+
+    Private Async Sub BuscarMovimentacoes(sender As Object, e As EventArgs)
+        Await CarregarMovimentacoesAsync()
+    End Sub
+
+    Private Async Function CarregarMovimentacoesAsync() As Task
+        Await ExecutarAsync(Async Function(ct)
+                                aviso.Text = "Buscando movimentações na planilha…"
+                                movimentacoes = Await consulta.ListarMovimentacoesAsync(ct)
+                                statusPorMovimentacao = cadastroStatus.SincronizarMovimentacoes(movimentacoes)
+                                If IsDisposed Then Return
+                                PreencherGridMovimentos()
+                                PreencherHistoricoMovimentos()
+                                LimparCamposMovimentacao()
+                                aviso.Text = movimentacoes.Count.ToString(CultureInfo.InvariantCulture) &
+                                              " movimentação(ões) encontrada(s). Selecione uma para ver os dados."
+                            End Function)
+    End Function
+
+    Private Sub PreencherGridMovimentos()
+        PreencherGradeMovimentacoes(dgMovimentos, True)
+    End Sub
+
+    Private Sub PreencherHistoricoMovimentos()
+        PreencherGradeMovimentacoes(historicoMovimentos, False)
+    End Sub
+
+    Private Sub PreencherGradeMovimentacoes(g As DataGridView, somentePendentes As Boolean)
+        g.Rows.Clear()
+        For Each movimento In movimentacoes
+            Dim status = StatusDaMovimentacao(movimento)
+            If status.Equals(StatusExcluidoDefinitivamente, StringComparison.OrdinalIgnoreCase) Then Continue For
+            If somentePendentes AndAlso Not status.Equals("PENDENTE", StringComparison.OrdinalIgnoreCase) Then Continue For
+
+            Dim indice = g.Rows.Add(
+                movimento.Protocolo,
+                FormatarCpfMovimentacao(movimento.Cpf),
+                movimento.Nome,
+                movimento.EquipeAtualNome,
+                movimento.NovaEquipeNome,
+                FormatarDataBr(movimento.DataInicio),
+                status)
+            g.Rows(indice).Tag = movimento
+        Next
+        g.ClearSelection()
+    End Sub
+
+    Private Function StatusDaMovimentacao(movimento As CnesMovimentacao) As String
+        Dim status As String = Nothing
+        If movimento IsNot Nothing AndAlso statusPorMovimentacao.TryGetValue(movimento.Chave, status) AndAlso
+           (StatusConhecidos.Contains(status) OrElse
+            status.Equals(StatusExcluidoDefinitivamente, StringComparison.OrdinalIgnoreCase)) Then
+            Return status
+        End If
+        Return "PENDENTE"
+    End Function
+
+    Private Sub MovimentoCellValueChanged(sender As Object, e As DataGridViewCellEventArgs)
+        Dim g = TryCast(sender, DataGridView)
+        If g Is Nothing OrElse atualizandoStatus OrElse e.RowIndex < 0 OrElse e.ColumnIndex < 0 OrElse
+           g.Columns(e.ColumnIndex).Name <> "colStatusMovimento" Then Return
+
+        Dim movimento = TryCast(g.Rows(e.RowIndex).Tag, CnesMovimentacao)
+        If movimento Is Nothing Then Return
+
+        Dim novoStatus = Convert.ToString(g.Rows(e.RowIndex).Cells("colStatusMovimento").Value)
+        If String.IsNullOrWhiteSpace(novoStatus) Then Return
+
+        Dim statusAnterior = StatusDaMovimentacao(movimento)
+        Try
+            If novoStatus.Equals("EXCLUIDO", StringComparison.OrdinalIgnoreCase) Then
+                Dim confirmacao = MessageBox.Show(
+                    "Deseja apagar definitivamente esta movimentação do banco de dados?" &
+                    Environment.NewLine & Environment.NewLine &
+                    movimento.Nome & Environment.NewLine &
+                    "Protocolo: " & movimento.Protocolo &
+                    Environment.NewLine & Environment.NewLine &
+                    "Esta ação não poderá ser desfeita.",
+                    "Excluir movimentação definitivamente",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning)
+
+                If confirmacao <> DialogResult.Yes Then
+                    atualizandoStatus = True
+                    g.Rows(e.RowIndex).Cells("colStatusMovimento").Value = statusAnterior
+                    atualizandoStatus = False
+                    Return
+                End If
+
+                cadastroStatus.ExcluirMovimentacaoDefinitivamente(movimento.Chave, Environment.UserName)
+                statusPorMovimentacao.Remove(movimento.Chave)
+                movimentacoes.RemoveAll(Function(item) item IsNot Nothing AndAlso
+                    item.Chave.Equals(movimento.Chave, StringComparison.OrdinalIgnoreCase))
+                PreencherGridMovimentos()
+                PreencherHistoricoMovimentos()
+                aviso.Text = "Movimentação excluída definitivamente do banco de dados."
+                Return
+            End If
+
+            ' Reconcile the selected row before updating it. This also repairs
+            ' a stale grid row when the MySQL record was removed externally.
+            statusPorMovimentacao = cadastroStatus.SincronizarMovimentacoes(movimentacoes)
+            cadastroStatus.AtualizarStatusMovimentacao(movimento.Chave, novoStatus, Environment.UserName)
+            statusPorMovimentacao(movimento.Chave) = novoStatus
+            PreencherGridMovimentos()
+            PreencherHistoricoMovimentos()
+        Catch ex As Exception
+            atualizandoStatus = True
+            g.Rows(e.RowIndex).Cells("colStatusMovimento").Value = statusAnterior
+            atualizandoStatus = False
+            MessageBox.Show("Não foi possível atualizar o status da movimentação no banco cnes." &
+                            Environment.NewLine & Environment.NewLine & ex.Message,
+                            "Status da movimentação", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
+    End Sub
+
+    Private Sub SalvarMovimento(sender As Object, e As EventArgs)
+        If dgMovimentos.SelectedRows.Count <> 1 Then
+            MessageBox.Show("Selecione uma movimentação no grid.", "Gravar movimentação",
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return
+        End If
+
+        Dim linhaGrid = dgMovimentos.SelectedRows(0)
+        Dim movimento = TryCast(linhaGrid.Tag, CnesMovimentacao)
+        If movimento Is Nothing Then Return
+
+        If String.Equals(StatusDaMovimentacao(movimento), "EXCLUIDO", StringComparison.OrdinalIgnoreCase) Then
+            MessageBox.Show("Uma movimentação excluída não pode ser gravada. Altere o status para PENDENTE antes de continuar.",
+                            "Gravar movimentação", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return
+        End If
+
+        Dim confirmacao = MessageBox.Show(
+            "Gravar movimentação?" & Environment.NewLine & Environment.NewLine &
+            movimento.Nome & Environment.NewLine &
+            "Equipe nova: " & movimento.NovaEquipeNome,
+            "Confirmar movimentação", MessageBoxButtons.YesNo, MessageBoxIcon.Question)
+        If confirmacao <> DialogResult.Yes Then Return
+
+        Try
+            Dim cpf = SomenteDigitosMovimentacao(mtbCPF.Text)
+            If cpf.Length <> 11 Then Throw New ArgumentException("O CPF do profissional é inválido.")
+
+            Dim cnesNovo = ObterCnesEquipeSelecionada(cbNovaEquipe, movimento.NovaEquipeCnes)
+            Dim codigoCboNovo = ObterValorComboMovimentacao(ComboBox1, movimento.CboCodigo)
+            Dim codigoVinculoNovo = ObterCodigoVinculoMovimentacao()
+
+            If String.IsNullOrWhiteSpace(cnesNovo) Then Throw New ArgumentException("Selecione a nova equipe.")
+            If String.IsNullOrWhiteSpace(codigoCboNovo) Then Throw New ArgumentException("Selecione o CBO.")
+            If codigoVinculoNovo.Length <> 6 Then Throw New ArgumentException("Selecione todas as opções do vínculo.")
+
+            movimento.Cpf = cpf
+            movimento.Nome = tbNome.Text.Trim()
+            movimento.DataInicio = DateTimePicker1.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            movimento.CboCodigo = codigoCboNovo
+            movimento.CboDescricao = ObterDescricaoComboMovimentacao(ComboBox1)
+            movimento.CargaHorariaSemanal = numericAMB.Value
+            movimento.FormaContratoEstabelecimentoCodigo = ObterValorComboMovimentacao(cbFormaContratoEstab, String.Empty)
+            movimento.FormaContratoEstabelecimentoDescricao = ObterDescricaoComboMovimentacao(cbFormaContratoEstab)
+            movimento.FormaContratoEmpregadorCodigo = ObterValorComboMovimentacao(cbcbFormaContratoEmpreg, String.Empty)
+            movimento.FormaContratoEmpregadorDescricao = ObterDescricaoComboMovimentacao(cbcbFormaContratoEmpreg)
+            movimento.DetalhamentoCodigo = ObterValorComboMovimentacao(cbDetalhamento, String.Empty)
+            movimento.DetalhamentoDescricao = ObterDescricaoComboMovimentacao(cbDetalhamento)
+            AplicarEquipeSelecionadaMovimentacao(cbEquipeAtual,
+                                                 movimento.EquipeAtualNome,
+                                                 movimento.EquipeAtualIne,
+                                                 movimento.EquipeAtualCnes)
+            AplicarEquipeSelecionadaMovimentacao(cbNovaEquipe,
+                                                 movimento.NovaEquipeNome,
+                                                 movimento.NovaEquipeIne,
+                                                 movimento.NovaEquipeCnes)
+
+            cadastroStatus.SalvarMovimentacao(movimento, Environment.UserName)
+            statusPorMovimentacao(movimento.Chave) = "CONCLUIDO"
+            linhaGrid.Cells("colStatusMovimento").Value = "CONCLUIDO"
+            PreencherHistoricoMovimentos()
+            aviso.Text = "Movimentação gravada no banco cnes e marcada como concluída."
+            MessageBox.Show("Movimentação gravada com sucesso no banco cnes.",
+                            "Gravar movimentação", MessageBoxButtons.OK, MessageBoxIcon.Information)
+        Catch ex As Exception
+            MessageBox.Show("Não foi possível gravar a movimentação." & Environment.NewLine & Environment.NewLine & ex.Message,
+                            "Gravar movimentação", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
+    End Sub
+
+    Private Shared Function ObterCnesEquipeSelecionada(combo As ComboBox, fallback As String) As String
+        Dim linha = TryCast(combo.SelectedItem, DataRowView)
+        If linha IsNot Nothing AndAlso linha.Row.Table.Columns.Contains("CNES") Then
+            Dim cnes = Convert.ToString(linha("CNES")).Trim()
+            If Not String.IsNullOrWhiteSpace(cnes) Then Return cnes
+        End If
+        Return If(fallback, String.Empty).Trim()
+    End Function
+
+    Private Shared Function ObterDescricaoComboMovimentacao(combo As ComboBox) As String
+        Dim item = TryCast(combo.SelectedItem, DataRowView)
+        If item IsNot Nothing AndAlso item.Row.Table.Columns.Contains("DESCRICAO") Then
+            Return Convert.ToString(item("DESCRICAO")).Trim()
+        End If
+        Return combo.Text.Trim()
+    End Function
+
+    Private Shared Sub AplicarEquipeSelecionadaMovimentacao(combo As ComboBox,
+                                                              ByRef nome As String,
+                                                              ByRef ine As String,
+                                                              ByRef cnes As String)
+        Dim item = TryCast(combo.SelectedItem, DataRowView)
+        If item Is Nothing Then Return
+
+        If item.Row.Table.Columns.Contains("NOME_EQUIPE") Then nome = Convert.ToString(item("NOME_EQUIPE")).Trim()
+        If item.Row.Table.Columns.Contains("INE") Then ine = Convert.ToString(item("INE")).Trim()
+        If item.Row.Table.Columns.Contains("CNES") Then cnes = Convert.ToString(item("CNES")).Trim()
+    End Sub
+
+    Private Shared Function ObterValorComboMovimentacao(combo As ComboBox, fallback As String) As String
+        ' Em ComboBox ligado a DataTable, SelectedValue pode permanecer como
+        ' DataRowView durante a troca de fonte. O item selecionado é a fonte
+        ' confiável para obter o código nesse intervalo.
+        Dim item = TryCast(combo.SelectedItem, DataRowView)
+        If item IsNot Nothing AndAlso
+           item.Row IsNot Nothing AndAlso
+           item.Row.Table IsNot Nothing AndAlso
+           item.Row.Table.Columns.Contains(combo.ValueMember) Then
+            Dim valorItem = Convert.ToString(item(combo.ValueMember)).Trim()
+            If Not String.IsNullOrWhiteSpace(valorItem) Then Return valorItem
+        End If
+
+        If combo.SelectedValue IsNot Nothing AndAlso
+           Not TypeOf combo.SelectedValue Is DataRowView Then
+            Dim valorSelecionado = Convert.ToString(combo.SelectedValue).Trim()
+            If Not String.IsNullOrWhiteSpace(valorSelecionado) AndAlso
+               Not valorSelecionado.Equals("System.Data.DataRowView", StringComparison.OrdinalIgnoreCase) Then
+                Return valorSelecionado
+            End If
+        End If
+        Return If(fallback, String.Empty).Trim()
+    End Function
+
+    Private Function ObterCodigoVinculoMovimentacao() As String
+        Dim estabelecimento = ObterValorComboMovimentacao(cbFormaContratoEstab, String.Empty)
+        Dim empregador = ObterValorComboMovimentacao(cbcbFormaContratoEmpreg, String.Empty)
+        Dim detalhamento = ObterValorComboMovimentacao(cbDetalhamento, String.Empty)
+
+        Dim detalhamentoNumerico = New String(If(detalhamento, String.Empty).TakeWhile(AddressOf Char.IsDigit).ToArray())
+        If detalhamentoNumerico.Length = 6 Then Return detalhamentoNumerico
+
+        Dim partes As New List(Of String)
+        For Each valor In New String() {estabelecimento, empregador, detalhamento}
+            Dim codigo = New String(If(valor, String.Empty).TakeWhile(AddressOf Char.IsDigit).ToArray())
+            If codigo.Length = 0 Then Return String.Empty
+            partes.Add(codigo.PadLeft(2, "0"c))
+        Next
+        Return String.Join(String.Empty, partes)
+    End Function
+
+    Private Shared Function SomenteDigitosMovimentacao(valor As String) As String
+        Return New String(If(valor, String.Empty).Where(AddressOf Char.IsDigit).ToArray())
+    End Function
+
+    Private Sub MovimentoCellClick(sender As Object, e As DataGridViewCellEventArgs)
+        Dim g = TryCast(sender, DataGridView)
+        If g Is Nothing OrElse e.RowIndex < 0 OrElse e.RowIndex >= g.Rows.Count Then Return
+        If e.ColumnIndex >= 0 AndAlso g.Columns(e.ColumnIndex).Name = "colStatusMovimento" Then Return
+        Dim movimento = TryCast(g.Rows(e.RowIndex).Tag, CnesMovimentacao)
+        If movimento Is Nothing Then Return
+        PreencherCamposMovimentacao(movimento)
+    End Sub
+
+    Private Sub PreencherCamposMovimentacao(movimento As CnesMovimentacao)
+        mtbCPF.Text = FormatarCpfMovimentacao(movimento.Cpf)
+        tbNome.Text = movimento.Nome
+
+        Dim dataInicio As DateTime
+        If DateTime.TryParse(movimento.DataInicio, CultureInfo.InvariantCulture,
+                             DateTimeStyles.AllowWhiteSpaces, dataInicio) Then
+            DateTimePicker1.Value = dataInicio.Date
+        End If
+
+        SelecionarComboOuTexto(cbEquipeAtual, movimento.EquipeAtualIne,
+                               MontarEquipeMovimentacao(movimento.EquipeAtualNome,
+                                                        movimento.EquipeAtualIne,
+                                                        movimento.EquipeAtualCnes))
+        SelecionarComboOuTexto(cbNovaEquipe, movimento.NovaEquipeIne,
+                               MontarEquipeMovimentacao(movimento.NovaEquipeNome,
+                                                        movimento.NovaEquipeIne,
+                                                        movimento.NovaEquipeCnes))
+        SelecionarComboOuTexto(ComboBox1, movimento.CboCodigo,
+                               movimento.CboCodigo & If(String.IsNullOrWhiteSpace(movimento.CboDescricao),
+                                                         "", " - " & movimento.CboDescricao))
+
+        SelecionarComboOuTexto(cbFormaContratoEstab, movimento.FormaContratoEstabelecimentoCodigo,
+                               MontarCodigoDescricao(movimento.FormaContratoEstabelecimentoCodigo,
+                                                     movimento.FormaContratoEstabelecimentoDescricao))
+        MovimentoContratoEstabChanged(Nothing, EventArgs.Empty)
+        SelecionarComboOuTexto(cbcbFormaContratoEmpreg, movimento.FormaContratoEmpregadorCodigo,
+                               MontarCodigoDescricao(movimento.FormaContratoEmpregadorCodigo,
+                                                     movimento.FormaContratoEmpregadorDescricao))
+        MovimentoContratoEmpregChanged(Nothing, EventArgs.Empty)
+        SelecionarComboOuTexto(cbDetalhamento, movimento.DetalhamentoCodigo,
+                               MontarCodigoDescricao(movimento.DetalhamentoCodigo,
+                                                     movimento.DetalhamentoDescricao))
+
+        numericAMB.Value = LimitarValorNumerico(movimento.CargaHorariaSemanal, numericAMB)
+        NumericHosp.Value = 0D
+        NumericOutros.Value = 0D
+    End Sub
+
+    Private Sub LimparCamposMovimentacao()
+        mtbCPF.Clear()
+        tbNome.Clear()
+        DateTimePicker1.Value = DateTime.Today
+        LimparComboMovimentacao(cbEquipeAtual)
+        LimparComboMovimentacao(cbNovaEquipe)
+        LimparComboMovimentacao(ComboBox1)
+        LimparComboMovimentacao(cbFormaContratoEstab)
+        LimparComboMovimentacao(cbcbFormaContratoEmpreg)
+        LimparComboMovimentacao(cbDetalhamento)
+        numericAMB.Value = 0D
+        NumericHosp.Value = 0D
+        NumericOutros.Value = 0D
+    End Sub
+
+    Private Shared Sub ExibirValorCombo(combo As ComboBox, valor As String)
+        If String.IsNullOrWhiteSpace(valor) Then
+            LimparComboMovimentacao(combo)
+            Return
+        End If
+
+        If combo.DataSource IsNot Nothing Then
+            combo.SelectedIndex = -1
+            combo.Text = valor
+            Return
+        End If
+
+        combo.Items.Clear()
+        combo.DataSource = Nothing
+        If String.IsNullOrWhiteSpace(valor) Then
+            combo.Text = String.Empty
+            Return
+        End If
+
+        combo.Items.Add(valor)
+        combo.SelectedIndex = 0
+    End Sub
+
+    Private Shared Sub LimparComboMovimentacao(combo As ComboBox)
+        If combo.DataSource IsNot Nothing Then
+            combo.SelectedIndex = -1
+            combo.Text = String.Empty
+        Else
+            combo.Items.Clear()
+            combo.Text = String.Empty
+        End If
+    End Sub
+
+    Private Shared Sub SelecionarComboOuTexto(combo As ComboBox, valor As String, textoFallback As String)
+        If combo.DataSource Is Nothing Then
+            ExibirValorCombo(combo, textoFallback)
+            Return
+        End If
+
+        If String.IsNullOrWhiteSpace(valor) Then
+            LimparComboMovimentacao(combo)
+            Return
+        End If
+
+        If Not SelecionarComboPorCodigo(combo, valor) AndAlso
+           Not SelecionarComboPorDescricao(combo, textoFallback) Then
+            combo.Text = textoFallback
+        End If
+    End Sub
+
+    Private Shared Function SelecionarComboPorCodigo(combo As ComboBox, codigo As String) As Boolean
+        Dim codigoInformado = If(codigo, String.Empty).Trim()
+        If String.IsNullOrWhiteSpace(codigoInformado) Then Return False
+
+        For indice As Integer = 0 To combo.Items.Count - 1
+            Dim item = TryCast(combo.Items(indice), DataRowView)
+            If item Is Nothing OrElse item.Row Is Nothing OrElse item.Row.Table Is Nothing Then Continue For
+            If Not item.Row.Table.Columns.Contains(combo.ValueMember) Then Continue For
+
+            Dim codigoItem = Convert.ToString(item(combo.ValueMember)).Trim()
+            If codigoItem.Equals(codigoInformado, StringComparison.OrdinalIgnoreCase) OrElse
+               codigoItem.PadLeft(2, "0"c).Equals(codigoInformado.PadLeft(2, "0"c), StringComparison.OrdinalIgnoreCase) Then
+                combo.SelectedIndex = indice
+                Return combo.SelectedIndex = indice
+            End If
+        Next
+
+        combo.SelectedIndex = -1
+        Return False
+    End Function
+
+    Private Shared Function SelecionarComboPorDescricao(combo As ComboBox, texto As String) As Boolean
+        Dim descricaoInformada = If(texto, String.Empty).Trim()
+        If String.IsNullOrWhiteSpace(descricaoInformada) Then Return False
+
+        ' Os dados da movimentação podem trazer o subcódigo (por exemplo, 01),
+        ' enquanto o CNES expõe o código completo (por exemplo, 010101). Nessa
+        ' situação, a descrição identifica o mesmo item sem deixar o combo
+        ' apenas com texto digitado e SelectedIndex = -1.
+        Dim separador = descricaoInformada.IndexOf(" - ", StringComparison.Ordinal)
+        If separador >= 0 Then descricaoInformada = descricaoInformada.Substring(separador + 3).Trim()
+
+        For indice As Integer = 0 To combo.Items.Count - 1
+            Dim item = TryCast(combo.Items(indice), DataRowView)
+            If item Is Nothing OrElse item.Row Is Nothing OrElse item.Row.Table Is Nothing Then Continue For
+            If Not item.Row.Table.Columns.Contains(combo.DisplayMember) Then Continue For
+
+            Dim descricaoItem = Convert.ToString(item(combo.DisplayMember)).Trim()
+            If descricaoItem.Equals(descricaoInformada, StringComparison.OrdinalIgnoreCase) Then
+                combo.SelectedIndex = indice
+                Return combo.SelectedIndex = indice
+            End If
+        Next
+
+        Return False
+    End Function
+
+    Private Shared Function MontarEquipeMovimentacao(nome As String, ine As String, cnes As String) As String
+        Dim valor = If(nome, String.Empty).Trim()
+        If Not String.IsNullOrWhiteSpace(ine) Then valor &= " - INE: " & ine.Trim()
+        If Not String.IsNullOrWhiteSpace(cnes) Then valor &= " - CNES: " & cnes.Trim()
+        Return valor.Trim(" "c, "-"c)
+    End Function
+
+    Private Shared Function MontarCodigoDescricao(codigo As String, descricao As String) As String
+        If String.IsNullOrWhiteSpace(codigo) Then Return If(descricao, String.Empty).Trim()
+        If String.IsNullOrWhiteSpace(descricao) Then Return codigo.Trim()
+        Return codigo.Trim() & " - " & descricao.Trim()
+    End Function
+
+    Private Shared Function LimitarValorNumerico(valor As Decimal, controle As NumericUpDown) As Decimal
+        Return Math.Max(controle.Minimum, Math.Min(controle.Maximum, valor))
+    End Function
+
+    Private Shared Function FormatarCpfMovimentacao(valor As String) As String
+        Dim digitos = New String(If(valor, String.Empty).Where(AddressOf Char.IsDigit).ToArray())
+        If digitos.Length <> 11 Then Return If(valor, String.Empty).Trim()
+        Return digitos.Substring(0, 3) & "." & digitos.Substring(3, 3) & "." &
+               digitos.Substring(6, 3) & "-" & digitos.Substring(9, 2)
+    End Function
 
     Private Async Function ExecutarAsync(acao As Func(Of CancellationToken, Task)) As Task
         If ocupado Then Return
@@ -1245,6 +1890,12 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Dim DataGridViewCellStyle7 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim DataGridViewCellStyle8 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim DataGridViewCellStyle9 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle13 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle14 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle15 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle10 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle11 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle12 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim resources As System.ComponentModel.ComponentResourceManager = New System.ComponentModel.ComponentResourceManager(GetType(FormCNESConsultaOnline))
         Me.atualizar = New System.Windows.Forms.Button()
         Me.filtros = New System.Windows.Forms.TextBox()
@@ -1267,6 +1918,41 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabControl2 = New System.Windows.Forms.TabControl()
         Me.TabPage1 = New System.Windows.Forms.TabPage()
         Me.TabPage2 = New System.Windows.Forms.TabPage()
+        Me.btBuscarMovimento = New System.Windows.Forms.Button()
+        Me.dgMovimentos = New System.Windows.Forms.DataGridView()
+        Me.TabControl3 = New System.Windows.Forms.TabControl()
+        Me.TabPage3 = New System.Windows.Forms.TabPage()
+        Me.TabPage4 = New System.Windows.Forms.TabPage()
+        Me.btSalvarMovimento = New System.Windows.Forms.Button()
+        Me.GroupBox3 = New System.Windows.Forms.GroupBox()
+        Me.GroupBox4 = New System.Windows.Forms.GroupBox()
+        Me.Label9 = New System.Windows.Forms.Label()
+        Me.NumericOutros = New System.Windows.Forms.NumericUpDown()
+        Me.Label10 = New System.Windows.Forms.Label()
+        Me.NumericHosp = New System.Windows.Forms.NumericUpDown()
+        Me.Label11 = New System.Windows.Forms.Label()
+        Me.numericAMB = New System.Windows.Forms.NumericUpDown()
+        Me.ComboBox1 = New System.Windows.Forms.ComboBox()
+        Me.Label8 = New System.Windows.Forms.Label()
+        Me.cbFormaContratoEstab = New System.Windows.Forms.ComboBox()
+        Me.Label252 = New System.Windows.Forms.Label()
+        Me.Label6 = New System.Windows.Forms.Label()
+        Me.cbcbFormaContratoEmpreg = New System.Windows.Forms.ComboBox()
+        Me.cbDetalhamento = New System.Windows.Forms.ComboBox()
+        Me.Label7 = New System.Windows.Forms.Label()
+        Me.GroupBox2 = New System.Windows.Forms.GroupBox()
+        Me.Label5 = New System.Windows.Forms.Label()
+        Me.cbNovaEquipe = New System.Windows.Forms.ComboBox()
+        Me.Label4 = New System.Windows.Forms.Label()
+        Me.cbEquipeAtual = New System.Windows.Forms.ComboBox()
+        Me.DateTimePicker1 = New System.Windows.Forms.DateTimePicker()
+        Me.Label3 = New System.Windows.Forms.Label()
+        Me.GroupBox1 = New System.Windows.Forms.GroupBox()
+        Me.tbNome = New System.Windows.Forms.TextBox()
+        Me.Label2 = New System.Windows.Forms.Label()
+        Me.mtbCPF = New System.Windows.Forms.MaskedTextBox()
+        Me.tbCPF = New System.Windows.Forms.Label()
+        Me.historicoMovimentos = New System.Windows.Forms.DataGridView()
         CType(Me.lista, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.TabControl1.SuspendLayout()
         Me.TabPageIdentificacao.SuspendLayout()
@@ -1276,6 +1962,19 @@ Friend NotInheritable Class FormCNESConsultaOnline
         CType(Me.historico, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.TabControl2.SuspendLayout()
         Me.TabPage1.SuspendLayout()
+        Me.TabPage2.SuspendLayout()
+        CType(Me.dgMovimentos, System.ComponentModel.ISupportInitialize).BeginInit()
+        Me.TabControl3.SuspendLayout()
+        Me.TabPage3.SuspendLayout()
+        Me.TabPage4.SuspendLayout()
+        Me.GroupBox3.SuspendLayout()
+        Me.GroupBox4.SuspendLayout()
+        CType(Me.NumericOutros, System.ComponentModel.ISupportInitialize).BeginInit()
+        CType(Me.NumericHosp, System.ComponentModel.ISupportInitialize).BeginInit()
+        CType(Me.numericAMB, System.ComponentModel.ISupportInitialize).BeginInit()
+        Me.GroupBox2.SuspendLayout()
+        Me.GroupBox1.SuspendLayout()
+        CType(Me.historicoMovimentos, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.SuspendLayout()
         '
         'atualizar
@@ -1323,7 +2022,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         DataGridViewCellStyle1.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
         Me.lista.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle1
         Me.lista.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
-        Me.lista.Cursor = System.Windows.Forms.Cursors.Hand
+        Me.lista.Cursor = System.Windows.Forms.Cursors.Arrow
         DataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
         DataGridViewCellStyle2.BackColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
         DataGridViewCellStyle2.Font = New System.Drawing.Font("Calibri", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
@@ -1396,7 +2095,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         Me.TabPageVigSanitaria.Location = New System.Drawing.Point(4, 22)
         Me.TabPageVigSanitaria.Name = "TabPageVigSanitaria"
-        Me.TabPageVigSanitaria.Size = New System.Drawing.Size(751, 292)
+        Me.TabPageVigSanitaria.Size = New System.Drawing.Size(751, 279)
         Me.TabPageVigSanitaria.TabIndex = 2
         Me.TabPageVigSanitaria.Text = "Vigilância sanitária"
         Me.TabPageVigSanitaria.UseVisualStyleBackColor = True
@@ -1405,7 +2104,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         Me.TabPageAtividades.Location = New System.Drawing.Point(4, 22)
         Me.TabPageAtividades.Name = "TabPageAtividades"
-        Me.TabPageAtividades.Size = New System.Drawing.Size(751, 292)
+        Me.TabPageAtividades.Size = New System.Drawing.Size(751, 279)
         Me.TabPageAtividades.TabIndex = 3
         Me.TabPageAtividades.Text = "Atividades"
         Me.TabPageAtividades.UseVisualStyleBackColor = True
@@ -1414,7 +2113,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         Me.TabPageCaracterizacao.Location = New System.Drawing.Point(4, 22)
         Me.TabPageCaracterizacao.Name = "TabPageCaracterizacao"
-        Me.TabPageCaracterizacao.Size = New System.Drawing.Size(751, 292)
+        Me.TabPageCaracterizacao.Size = New System.Drawing.Size(751, 279)
         Me.TabPageCaracterizacao.TabIndex = 4
         Me.TabPageCaracterizacao.Text = "Caracterização"
         Me.TabPageCaracterizacao.UseVisualStyleBackColor = True
@@ -1423,7 +2122,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         Me.TabPageInstFisicas.Location = New System.Drawing.Point(4, 22)
         Me.TabPageInstFisicas.Name = "TabPageInstFisicas"
-        Me.TabPageInstFisicas.Size = New System.Drawing.Size(751, 292)
+        Me.TabPageInstFisicas.Size = New System.Drawing.Size(751, 279)
         Me.TabPageInstFisicas.TabIndex = 5
         Me.TabPageInstFisicas.Text = "Instalações físicas"
         Me.TabPageInstFisicas.UseVisualStyleBackColor = True
@@ -1432,7 +2131,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         Me.TabPageServEspec.Location = New System.Drawing.Point(4, 22)
         Me.TabPageServEspec.Name = "TabPageServEspec"
-        Me.TabPageServEspec.Size = New System.Drawing.Size(751, 292)
+        Me.TabPageServEspec.Size = New System.Drawing.Size(751, 279)
         Me.TabPageServEspec.TabIndex = 6
         Me.TabPageServEspec.Text = "Serviços especializados"
         Me.TabPageServEspec.UseVisualStyleBackColor = True
@@ -1441,7 +2140,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         Me.TabPageEquipamentos.Location = New System.Drawing.Point(4, 22)
         Me.TabPageEquipamentos.Name = "TabPageEquipamentos"
-        Me.TabPageEquipamentos.Size = New System.Drawing.Size(751, 292)
+        Me.TabPageEquipamentos.Size = New System.Drawing.Size(751, 279)
         Me.TabPageEquipamentos.TabIndex = 7
         Me.TabPageEquipamentos.Text = "Equipamentos"
         Me.TabPageEquipamentos.UseVisualStyleBackColor = True
@@ -1453,7 +2152,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabPageProfissionais.Location = New System.Drawing.Point(4, 22)
         Me.TabPageProfissionais.Name = "TabPageProfissionais"
         Me.TabPageProfissionais.Padding = New System.Windows.Forms.Padding(3)
-        Me.TabPageProfissionais.Size = New System.Drawing.Size(751, 292)
+        Me.TabPageProfissionais.Size = New System.Drawing.Size(751, 279)
         Me.TabPageProfissionais.TabIndex = 1
         Me.TabPageProfissionais.Text = "Profissionais"
         '
@@ -1505,7 +2204,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.profissionais.RowHeadersWidthSizeMode = System.Windows.Forms.DataGridViewRowHeadersWidthSizeMode.DisableResizing
         Me.profissionais.ScrollBars = System.Windows.Forms.ScrollBars.Vertical
         Me.profissionais.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect
-        Me.profissionais.Size = New System.Drawing.Size(1052, 290)
+        Me.profissionais.Size = New System.Drawing.Size(1052, 277)
         Me.profissionais.TabIndex = 57
         Me.profissionais.TabStop = False
         '
@@ -1514,7 +2213,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabPageHistorico.Controls.Add(Me.historico)
         Me.TabPageHistorico.Location = New System.Drawing.Point(4, 22)
         Me.TabPageHistorico.Name = "TabPageHistorico"
-        Me.TabPageHistorico.Size = New System.Drawing.Size(751, 292)
+        Me.TabPageHistorico.Size = New System.Drawing.Size(751, 279)
         Me.TabPageHistorico.TabIndex = 8
         Me.TabPageHistorico.Text = "Histórico"
         Me.TabPageHistorico.UseVisualStyleBackColor = True
@@ -1549,7 +2248,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         DataGridViewCellStyle8.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
         Me.historico.DefaultCellStyle = DataGridViewCellStyle8
         Me.historico.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnF2
-        Me.historico.Location = New System.Drawing.Point(-54, 0)
+        Me.historico.Location = New System.Drawing.Point(0, 0)
         Me.historico.MultiSelect = False
         Me.historico.Name = "historico"
         Me.historico.ReadOnly = True
@@ -1566,7 +2265,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.historico.RowHeadersWidthSizeMode = System.Windows.Forms.DataGridViewRowHeadersWidthSizeMode.DisableResizing
         Me.historico.ScrollBars = System.Windows.Forms.ScrollBars.Vertical
         Me.historico.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect
-        Me.historico.Size = New System.Drawing.Size(805, 296)
+        Me.historico.Size = New System.Drawing.Size(751, 279)
         Me.historico.TabIndex = 59
         Me.historico.TabStop = False
         '
@@ -1607,12 +2306,432 @@ Friend NotInheritable Class FormCNESConsultaOnline
         'TabPage2
         '
         Me.TabPage2.BackColor = System.Drawing.SystemColors.Control
+        Me.TabPage2.Controls.Add(Me.TabControl3)
+        Me.TabPage2.Controls.Add(Me.btBuscarMovimento)
+        Me.TabPage2.Controls.Add(Me.dgMovimentos)
         Me.TabPage2.Location = New System.Drawing.Point(4, 22)
         Me.TabPage2.Name = "TabPage2"
         Me.TabPage2.Padding = New System.Windows.Forms.Padding(3)
         Me.TabPage2.Size = New System.Drawing.Size(766, 535)
         Me.TabPage2.TabIndex = 1
         Me.TabPage2.Text = "Movimentação equipes"
+        '
+        'btBuscarMovimento
+        '
+        Me.btBuscarMovimento.Location = New System.Drawing.Point(6, 6)
+        Me.btBuscarMovimento.Name = "btBuscarMovimento"
+        Me.btBuscarMovimento.Size = New System.Drawing.Size(116, 23)
+        Me.btBuscarMovimento.TabIndex = 57
+        Me.btBuscarMovimento.Text = "Buscar solicitações"
+        Me.btBuscarMovimento.UseVisualStyleBackColor = True
+        '
+        'dgMovimentos
+        '
+        Me.dgMovimentos.AllowUserToAddRows = False
+        Me.dgMovimentos.AllowUserToDeleteRows = False
+        Me.dgMovimentos.AllowUserToOrderColumns = True
+        Me.dgMovimentos.AllowUserToResizeRows = False
+        Me.dgMovimentos.Anchor = System.Windows.Forms.AnchorStyles.None
+        Me.dgMovimentos.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill
+        Me.dgMovimentos.BackgroundColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
+        Me.dgMovimentos.BorderStyle = System.Windows.Forms.BorderStyle.None
+        Me.dgMovimentos.ClipboardCopyMode = System.Windows.Forms.DataGridViewClipboardCopyMode.EnableWithoutHeaderText
+        DataGridViewCellStyle13.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle13.BackColor = System.Drawing.SystemColors.Control
+        DataGridViewCellStyle13.Font = New System.Drawing.Font("Microsoft Sans Serif", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle13.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle13.SelectionBackColor = System.Drawing.SystemColors.Highlight
+        DataGridViewCellStyle13.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        DataGridViewCellStyle13.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
+        Me.dgMovimentos.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle13
+        Me.dgMovimentos.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
+        Me.dgMovimentos.Cursor = System.Windows.Forms.Cursors.Arrow
+        DataGridViewCellStyle14.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle14.BackColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
+        DataGridViewCellStyle14.Font = New System.Drawing.Font("Calibri", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle14.ForeColor = System.Drawing.Color.White
+        DataGridViewCellStyle14.SelectionBackColor = System.Drawing.Color.OrangeRed
+        DataGridViewCellStyle14.SelectionForeColor = System.Drawing.SystemColors.Window
+        DataGridViewCellStyle14.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
+        Me.dgMovimentos.DefaultCellStyle = DataGridViewCellStyle14
+        Me.dgMovimentos.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnF2
+        Me.dgMovimentos.Location = New System.Drawing.Point(6, 35)
+        Me.dgMovimentos.MultiSelect = False
+        Me.dgMovimentos.Name = "dgMovimentos"
+        Me.dgMovimentos.ReadOnly = True
+        Me.dgMovimentos.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.Sunken
+        DataGridViewCellStyle15.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle15.BackColor = System.Drawing.SystemColors.Control
+        DataGridViewCellStyle15.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!)
+        DataGridViewCellStyle15.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle15.SelectionBackColor = System.Drawing.SystemColors.ControlDark
+        DataGridViewCellStyle15.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        DataGridViewCellStyle15.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
+        Me.dgMovimentos.RowHeadersDefaultCellStyle = DataGridViewCellStyle15
+        Me.dgMovimentos.RowHeadersWidth = 4
+        Me.dgMovimentos.RowHeadersWidthSizeMode = System.Windows.Forms.DataGridViewRowHeadersWidthSizeMode.DisableResizing
+        Me.dgMovimentos.ScrollBars = System.Windows.Forms.ScrollBars.Vertical
+        Me.dgMovimentos.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect
+        Me.dgMovimentos.Size = New System.Drawing.Size(754, 194)
+        Me.dgMovimentos.TabIndex = 58
+        Me.dgMovimentos.TabStop = False
+        '
+        'TabControl3
+        '
+        Me.TabControl3.Controls.Add(Me.TabPage3)
+        Me.TabControl3.Controls.Add(Me.TabPage4)
+        Me.TabControl3.Location = New System.Drawing.Point(6, 235)
+        Me.TabControl3.Name = "TabControl3"
+        Me.TabControl3.SelectedIndex = 0
+        Me.TabControl3.Size = New System.Drawing.Size(754, 297)
+        Me.TabControl3.TabIndex = 60
+        '
+        'TabPage3
+        '
+        Me.TabPage3.BackColor = System.Drawing.SystemColors.Control
+        Me.TabPage3.Controls.Add(Me.btSalvarMovimento)
+        Me.TabPage3.Controls.Add(Me.GroupBox3)
+        Me.TabPage3.Controls.Add(Me.GroupBox2)
+        Me.TabPage3.Controls.Add(Me.GroupBox1)
+        Me.TabPage3.Location = New System.Drawing.Point(4, 22)
+        Me.TabPage3.Name = "TabPage3"
+        Me.TabPage3.Padding = New System.Windows.Forms.Padding(3)
+        Me.TabPage3.Size = New System.Drawing.Size(746, 271)
+        Me.TabPage3.TabIndex = 0
+        Me.TabPage3.Text = "Movimento"
+        '
+        'TabPage4
+        '
+        Me.TabPage4.BackColor = System.Drawing.SystemColors.Control
+        Me.TabPage4.Controls.Add(Me.historicoMovimentos)
+        Me.TabPage4.Location = New System.Drawing.Point(4, 22)
+        Me.TabPage4.Name = "TabPage4"
+        Me.TabPage4.Padding = New System.Windows.Forms.Padding(3)
+        Me.TabPage4.Size = New System.Drawing.Size(746, 271)
+        Me.TabPage4.TabIndex = 1
+        Me.TabPage4.Text = "Histórico"
+        '
+        'btSalvarMovimento
+        '
+        Me.btSalvarMovimento.Location = New System.Drawing.Point(619, 242)
+        Me.btSalvarMovimento.Name = "btSalvarMovimento"
+        Me.btSalvarMovimento.Size = New System.Drawing.Size(121, 23)
+        Me.btSalvarMovimento.TabIndex = 72
+        Me.btSalvarMovimento.Text = "Gravar movimento"
+        Me.btSalvarMovimento.UseVisualStyleBackColor = True
+        '
+        'GroupBox3
+        '
+        Me.GroupBox3.Controls.Add(Me.GroupBox4)
+        Me.GroupBox3.Controls.Add(Me.ComboBox1)
+        Me.GroupBox3.Controls.Add(Me.Label8)
+        Me.GroupBox3.Controls.Add(Me.cbFormaContratoEstab)
+        Me.GroupBox3.Controls.Add(Me.Label252)
+        Me.GroupBox3.Controls.Add(Me.Label6)
+        Me.GroupBox3.Controls.Add(Me.cbcbFormaContratoEmpreg)
+        Me.GroupBox3.Controls.Add(Me.cbDetalhamento)
+        Me.GroupBox3.Controls.Add(Me.Label7)
+        Me.GroupBox3.Location = New System.Drawing.Point(427, 6)
+        Me.GroupBox3.Name = "GroupBox3"
+        Me.GroupBox3.Size = New System.Drawing.Size(313, 230)
+        Me.GroupBox3.TabIndex = 71
+        Me.GroupBox3.TabStop = False
+        Me.GroupBox3.Text = "Vinculo"
+        '
+        'GroupBox4
+        '
+        Me.GroupBox4.Controls.Add(Me.Label9)
+        Me.GroupBox4.Controls.Add(Me.NumericOutros)
+        Me.GroupBox4.Controls.Add(Me.Label10)
+        Me.GroupBox4.Controls.Add(Me.NumericHosp)
+        Me.GroupBox4.Controls.Add(Me.Label11)
+        Me.GroupBox4.Controls.Add(Me.numericAMB)
+        Me.GroupBox4.Location = New System.Drawing.Point(6, 64)
+        Me.GroupBox4.Name = "GroupBox4"
+        Me.GroupBox4.Size = New System.Drawing.Size(298, 40)
+        Me.GroupBox4.TabIndex = 45
+        Me.GroupBox4.TabStop = False
+        Me.GroupBox4.Text = "Carga horaria"
+        '
+        'Label9
+        '
+        Me.Label9.AutoSize = True
+        Me.Label9.Location = New System.Drawing.Point(195, 19)
+        Me.Label9.Name = "Label9"
+        Me.Label9.Size = New System.Drawing.Size(56, 13)
+        Me.Label9.TabIndex = 5
+        Me.Label9.Text = "CH Outros"
+        '
+        'NumericOutros
+        '
+        Me.NumericOutros.Location = New System.Drawing.Point(257, 15)
+        Me.NumericOutros.Name = "NumericOutros"
+        Me.NumericOutros.Size = New System.Drawing.Size(33, 20)
+        Me.NumericOutros.TabIndex = 2
+        '
+        'Label10
+        '
+        Me.Label10.AutoSize = True
+        Me.Label10.Location = New System.Drawing.Point(100, 19)
+        Me.Label10.Name = "Label10"
+        Me.Label10.Size = New System.Drawing.Size(50, 13)
+        Me.Label10.TabIndex = 3
+        Me.Label10.Text = "CH Hosp"
+        '
+        'NumericHosp
+        '
+        Me.NumericHosp.Location = New System.Drawing.Point(156, 15)
+        Me.NumericHosp.Name = "NumericHosp"
+        Me.NumericHosp.Size = New System.Drawing.Size(33, 20)
+        Me.NumericHosp.TabIndex = 1
+        '
+        'Label11
+        '
+        Me.Label11.AutoSize = True
+        Me.Label11.Location = New System.Drawing.Point(8, 19)
+        Me.Label11.Name = "Label11"
+        Me.Label11.Size = New System.Drawing.Size(46, 13)
+        Me.Label11.TabIndex = 1
+        Me.Label11.Text = "CH Amb"
+        '
+        'numericAMB
+        '
+        Me.numericAMB.Location = New System.Drawing.Point(61, 16)
+        Me.numericAMB.Name = "numericAMB"
+        Me.numericAMB.Size = New System.Drawing.Size(33, 20)
+        Me.numericAMB.TabIndex = 0
+        '
+        'ComboBox1
+        '
+        Me.ComboBox1.FormattingEnabled = True
+        Me.ComboBox1.Location = New System.Drawing.Point(6, 41)
+        Me.ComboBox1.Name = "ComboBox1"
+        Me.ComboBox1.Size = New System.Drawing.Size(298, 21)
+        Me.ComboBox1.TabIndex = 43
+        '
+        'Label8
+        '
+        Me.Label8.AutoSize = True
+        Me.Label8.Location = New System.Drawing.Point(6, 25)
+        Me.Label8.Name = "Label8"
+        Me.Label8.Size = New System.Drawing.Size(29, 13)
+        Me.Label8.TabIndex = 44
+        Me.Label8.Text = "CBO"
+        '
+        'cbFormaContratoEstab
+        '
+        Me.cbFormaContratoEstab.FormattingEnabled = True
+        Me.cbFormaContratoEstab.Location = New System.Drawing.Point(6, 123)
+        Me.cbFormaContratoEstab.Name = "cbFormaContratoEstab"
+        Me.cbFormaContratoEstab.Size = New System.Drawing.Size(298, 21)
+        Me.cbFormaContratoEstab.TabIndex = 37
+        '
+        'Label252
+        '
+        Me.Label252.AutoSize = True
+        Me.Label252.Location = New System.Drawing.Point(3, 107)
+        Me.Label252.Name = "Label252"
+        Me.Label252.Size = New System.Drawing.Size(214, 13)
+        Me.Label252.TabIndex = 38
+        Me.Label252.Text = "Forma de contratação com estabelecimento"
+        '
+        'Label6
+        '
+        Me.Label6.AutoSize = True
+        Me.Label6.Location = New System.Drawing.Point(3, 187)
+        Me.Label6.Name = "Label6"
+        Me.Label6.Size = New System.Drawing.Size(73, 13)
+        Me.Label6.TabIndex = 42
+        Me.Label6.Text = "Detalhamento"
+        '
+        'cbcbFormaContratoEmpreg
+        '
+        Me.cbcbFormaContratoEmpreg.FormattingEnabled = True
+        Me.cbcbFormaContratoEmpreg.Location = New System.Drawing.Point(6, 163)
+        Me.cbcbFormaContratoEmpreg.Name = "cbcbFormaContratoEmpreg"
+        Me.cbcbFormaContratoEmpreg.Size = New System.Drawing.Size(298, 21)
+        Me.cbcbFormaContratoEmpreg.TabIndex = 39
+        '
+        'cbDetalhamento
+        '
+        Me.cbDetalhamento.FormattingEnabled = True
+        Me.cbDetalhamento.Location = New System.Drawing.Point(6, 203)
+        Me.cbDetalhamento.Name = "cbDetalhamento"
+        Me.cbDetalhamento.Size = New System.Drawing.Size(298, 21)
+        Me.cbDetalhamento.TabIndex = 41
+        '
+        'Label7
+        '
+        Me.Label7.AutoSize = True
+        Me.Label7.Location = New System.Drawing.Point(3, 147)
+        Me.Label7.Name = "Label7"
+        Me.Label7.Size = New System.Drawing.Size(193, 13)
+        Me.Label7.TabIndex = 40
+        Me.Label7.Text = "Forma de contratação com empregador"
+        '
+        'GroupBox2
+        '
+        Me.GroupBox2.Controls.Add(Me.Label5)
+        Me.GroupBox2.Controls.Add(Me.cbNovaEquipe)
+        Me.GroupBox2.Controls.Add(Me.Label4)
+        Me.GroupBox2.Controls.Add(Me.cbEquipeAtual)
+        Me.GroupBox2.Controls.Add(Me.DateTimePicker1)
+        Me.GroupBox2.Controls.Add(Me.Label3)
+        Me.GroupBox2.Location = New System.Drawing.Point(6, 96)
+        Me.GroupBox2.Name = "GroupBox2"
+        Me.GroupBox2.Size = New System.Drawing.Size(415, 167)
+        Me.GroupBox2.TabIndex = 70
+        Me.GroupBox2.TabStop = False
+        Me.GroupBox2.Text = "Dados de Equipes"
+        '
+        'Label5
+        '
+        Me.Label5.AutoSize = True
+        Me.Label5.Location = New System.Drawing.Point(3, 71)
+        Me.Label5.Name = "Label5"
+        Me.Label5.Size = New System.Drawing.Size(68, 13)
+        Me.Label5.TabIndex = 69
+        Me.Label5.Text = "Nova equipe"
+        '
+        'cbNovaEquipe
+        '
+        Me.cbNovaEquipe.FormattingEnabled = True
+        Me.cbNovaEquipe.Location = New System.Drawing.Point(6, 86)
+        Me.cbNovaEquipe.Name = "cbNovaEquipe"
+        Me.cbNovaEquipe.Size = New System.Drawing.Size(401, 21)
+        Me.cbNovaEquipe.TabIndex = 68
+        '
+        'Label4
+        '
+        Me.Label4.AutoSize = True
+        Me.Label4.Location = New System.Drawing.Point(3, 29)
+        Me.Label4.Name = "Label4"
+        Me.Label4.Size = New System.Drawing.Size(66, 13)
+        Me.Label4.TabIndex = 67
+        Me.Label4.Text = "Equipe atual"
+        '
+        'cbEquipeAtual
+        '
+        Me.cbEquipeAtual.FormattingEnabled = True
+        Me.cbEquipeAtual.Location = New System.Drawing.Point(6, 44)
+        Me.cbEquipeAtual.Name = "cbEquipeAtual"
+        Me.cbEquipeAtual.Size = New System.Drawing.Size(401, 21)
+        Me.cbEquipeAtual.TabIndex = 66
+        '
+        'DateTimePicker1
+        '
+        Me.DateTimePicker1.Format = System.Windows.Forms.DateTimePickerFormat.[Short]
+        Me.DateTimePicker1.Location = New System.Drawing.Point(9, 126)
+        Me.DateTimePicker1.Name = "DateTimePicker1"
+        Me.DateTimePicker1.Size = New System.Drawing.Size(101, 20)
+        Me.DateTimePicker1.TabIndex = 64
+        '
+        'Label3
+        '
+        Me.Label3.AutoSize = True
+        Me.Label3.Location = New System.Drawing.Point(6, 110)
+        Me.Label3.Name = "Label3"
+        Me.Label3.Size = New System.Drawing.Size(72, 13)
+        Me.Label3.TabIndex = 65
+        Me.Label3.Text = "Data de inicio"
+        '
+        'GroupBox1
+        '
+        Me.GroupBox1.Controls.Add(Me.tbNome)
+        Me.GroupBox1.Controls.Add(Me.Label2)
+        Me.GroupBox1.Controls.Add(Me.mtbCPF)
+        Me.GroupBox1.Controls.Add(Me.tbCPF)
+        Me.GroupBox1.Location = New System.Drawing.Point(6, 6)
+        Me.GroupBox1.Name = "GroupBox1"
+        Me.GroupBox1.Size = New System.Drawing.Size(415, 84)
+        Me.GroupBox1.TabIndex = 69
+        Me.GroupBox1.TabStop = False
+        Me.GroupBox1.Text = "Identificação"
+        '
+        'tbNome
+        '
+        Me.tbNome.CharacterCasing = System.Windows.Forms.CharacterCasing.Upper
+        Me.tbNome.Location = New System.Drawing.Point(101, 44)
+        Me.tbNome.Name = "tbNome"
+        Me.tbNome.Size = New System.Drawing.Size(306, 20)
+        Me.tbNome.TabIndex = 63
+        '
+        'Label2
+        '
+        Me.Label2.AutoSize = True
+        Me.Label2.Location = New System.Drawing.Point(98, 28)
+        Me.Label2.Name = "Label2"
+        Me.Label2.Size = New System.Drawing.Size(35, 13)
+        Me.Label2.TabIndex = 62
+        Me.Label2.Text = "Nome"
+        '
+        'mtbCPF
+        '
+        Me.mtbCPF.Location = New System.Drawing.Point(6, 44)
+        Me.mtbCPF.Mask = "000,000,000-00"
+        Me.mtbCPF.Name = "mtbCPF"
+        Me.mtbCPF.Size = New System.Drawing.Size(88, 20)
+        Me.mtbCPF.TabIndex = 61
+        '
+        'tbCPF
+        '
+        Me.tbCPF.AutoSize = True
+        Me.tbCPF.Location = New System.Drawing.Point(3, 28)
+        Me.tbCPF.Name = "tbCPF"
+        Me.tbCPF.Size = New System.Drawing.Size(27, 13)
+        Me.tbCPF.TabIndex = 60
+        Me.tbCPF.Text = "CPF"
+        '
+        'historicoMovimentos
+        '
+        Me.historicoMovimentos.AllowUserToAddRows = False
+        Me.historicoMovimentos.AllowUserToDeleteRows = False
+        Me.historicoMovimentos.AllowUserToOrderColumns = True
+        Me.historicoMovimentos.AllowUserToResizeRows = False
+        Me.historicoMovimentos.Anchor = System.Windows.Forms.AnchorStyles.Top
+        Me.historicoMovimentos.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill
+        Me.historicoMovimentos.BackgroundColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
+        Me.historicoMovimentos.BorderStyle = System.Windows.Forms.BorderStyle.None
+        Me.historicoMovimentos.ClipboardCopyMode = System.Windows.Forms.DataGridViewClipboardCopyMode.EnableWithoutHeaderText
+        DataGridViewCellStyle10.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle10.BackColor = System.Drawing.SystemColors.Control
+        DataGridViewCellStyle10.Font = New System.Drawing.Font("Microsoft Sans Serif", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle10.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle10.SelectionBackColor = System.Drawing.SystemColors.Highlight
+        DataGridViewCellStyle10.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        DataGridViewCellStyle10.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
+        Me.historicoMovimentos.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle10
+        Me.historicoMovimentos.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
+        Me.historicoMovimentos.Cursor = System.Windows.Forms.Cursors.Hand
+        DataGridViewCellStyle11.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle11.BackColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
+        DataGridViewCellStyle11.Font = New System.Drawing.Font("Calibri", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle11.ForeColor = System.Drawing.Color.White
+        DataGridViewCellStyle11.SelectionBackColor = System.Drawing.Color.OrangeRed
+        DataGridViewCellStyle11.SelectionForeColor = System.Drawing.SystemColors.Window
+        DataGridViewCellStyle11.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
+        Me.historicoMovimentos.DefaultCellStyle = DataGridViewCellStyle11
+        Me.historicoMovimentos.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnF2
+        Me.historicoMovimentos.Location = New System.Drawing.Point(-2, -4)
+        Me.historicoMovimentos.MultiSelect = False
+        Me.historicoMovimentos.Name = "historicoMovimentos"
+        Me.historicoMovimentos.ReadOnly = True
+        Me.historicoMovimentos.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.Sunken
+        DataGridViewCellStyle12.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle12.BackColor = System.Drawing.SystemColors.Control
+        DataGridViewCellStyle12.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!)
+        DataGridViewCellStyle12.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle12.SelectionBackColor = System.Drawing.SystemColors.ControlDark
+        DataGridViewCellStyle12.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        DataGridViewCellStyle12.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
+        Me.historicoMovimentos.RowHeadersDefaultCellStyle = DataGridViewCellStyle12
+        Me.historicoMovimentos.RowHeadersWidth = 4
+        Me.historicoMovimentos.RowHeadersWidthSizeMode = System.Windows.Forms.DataGridViewRowHeadersWidthSizeMode.DisableResizing
+        Me.historicoMovimentos.ScrollBars = System.Windows.Forms.ScrollBars.Vertical
+        Me.historicoMovimentos.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect
+        Me.historicoMovimentos.Size = New System.Drawing.Size(751, 279)
+        Me.historicoMovimentos.TabIndex = 60
+        Me.historicoMovimentos.TabStop = False
         '
         'FormCNESConsultaOnline
         '
@@ -1633,12 +2752,35 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabControl2.ResumeLayout(False)
         Me.TabPage1.ResumeLayout(False)
         Me.TabPage1.PerformLayout()
+        Me.TabPage2.ResumeLayout(False)
+        CType(Me.dgMovimentos, System.ComponentModel.ISupportInitialize).EndInit()
+        Me.TabControl3.ResumeLayout(False)
+        Me.TabPage3.ResumeLayout(False)
+        Me.TabPage4.ResumeLayout(False)
+        Me.GroupBox3.ResumeLayout(False)
+        Me.GroupBox3.PerformLayout()
+        Me.GroupBox4.ResumeLayout(False)
+        Me.GroupBox4.PerformLayout()
+        CType(Me.NumericOutros, System.ComponentModel.ISupportInitialize).EndInit()
+        CType(Me.NumericHosp, System.ComponentModel.ISupportInitialize).EndInit()
+        CType(Me.numericAMB, System.ComponentModel.ISupportInitialize).EndInit()
+        Me.GroupBox2.ResumeLayout(False)
+        Me.GroupBox2.PerformLayout()
+        Me.GroupBox1.ResumeLayout(False)
+        Me.GroupBox1.PerformLayout()
+        CType(Me.historicoMovimentos, System.ComponentModel.ISupportInitialize).EndInit()
         Me.ResumeLayout(False)
         Me.PerformLayout()
 
     End Sub
 
     Private Sub FormCNESConsultaOnline_Load(sender As Object, e As EventArgs) Handles MyBase.Load
-        Buscar(Nothing, Nothing)
+        CarregarDadosIniciaisAsync()
+    End Sub
+
+    Private Async Sub CarregarDadosIniciaisAsync()
+        Await CarregarSolicitacoesAsync()
+        If IsDisposed Then Return
+        Await CarregarMovimentacoesAsync()
     End Sub
 End Class
