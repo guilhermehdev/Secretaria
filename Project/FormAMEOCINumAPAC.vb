@@ -449,9 +449,10 @@ Public Class FormAMEOCINumAPAC
 
         Dim oci As New OCI
         Dim quantidade As Integer = 0
-        Dim pastaServidorBase As String = $"\\{My.Settings.server}\Gerenciador\AME\Impressos\OCI\Gerados"
 
         Try
+            Dim pastaServidorBase As String = ObterPastaServidorAME()
+
             For Each row As DataGridViewRow In dgvNumerosAPAC.Rows
                 If row.IsNewRow Then Continue For
 
@@ -554,7 +555,7 @@ Public Class FormAMEOCINumAPAC
         End If
 
         Try
-            Dim pastaServidorBase As String = $"\\{My.Settings.server}\Gerenciador\AME\Impressos\OCI\Gerados"
+            Dim pastaServidorBase As String = ObterPastaServidorAME()
             Dim nomeMedico As String = NomeSeguroParaPasta(medico)
             Dim pastaServidor As String = Path.Combine(
                 pastaServidorBase,
@@ -585,6 +586,25 @@ Public Class FormAMEOCINumAPAC
         End If
 
         Return resultado
+    End Function
+
+    Private Shared Function ObterPastaServidorAME() As String
+        Dim servidor = If(My.Settings.serverAME, String.Empty).Trim()
+
+        ' O campo deve conter somente o nome ou IP do servidor. Aceitamos
+        ' barras digitadas por engano para evitar UNC inválido.
+        servidor = servidor.Trim("\"c, "/"c)
+        If String.IsNullOrWhiteSpace(servidor) Then
+            Throw New InvalidOperationException(
+                "O servidor do AME não está configurado. Preencha o campo serverAME nas configurações de conexão.")
+        End If
+
+        If servidor.IndexOf("://", StringComparison.Ordinal) >= 0 Then
+            Throw New InvalidOperationException(
+                "O servidor do AME deve ser apenas o IP ou nome do servidor, sem http:// ou https://.")
+        End If
+
+        Return Path.Combine("\\" & servidor, "Gerenciador", "AME", "Impressos", "OCI", "Gerados")
     End Function
 
     Private Sub EditarOCIToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles EditarOCIToolStripMenuItem.Click

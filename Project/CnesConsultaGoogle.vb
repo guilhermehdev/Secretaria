@@ -47,6 +47,7 @@ Friend NotInheritable Class CnesMovimentacao
     Public Property NovaEquipeCnes As String
     Public Property CboCodigo As String
     Public Property CboDescricao As String
+    Public Property NumeroConselho As String
     Public Property CargaHorariaSemanal As Decimal
     Public Property FormaContratoEstabelecimentoCodigo As String
     Public Property FormaContratoEstabelecimentoDescricao As String
@@ -219,6 +220,7 @@ Friend NotInheritable Class CnesConsultaGoogle
                     .NovaEquipeCnes = TextoJson(profissional, "novaEquipe", "cnes"),
                     .CboCodigo = TextoJson(profissional, "cbo", "codigo"),
                     .CboDescricao = TextoJson(profissional, "cbo", "descricao"),
+                    .NumeroConselho = TextoNumeroConselho(profissional),
                     .FormaContratoEstabelecimentoCodigo = TextoJson(profissional, "vinculo", "estabelecimento", "codigo"),
                     .FormaContratoEstabelecimentoDescricao = TextoJson(profissional, "vinculo", "estabelecimento", "descricao"),
                     .FormaContratoEmpregadorCodigo = TextoJson(profissional, "vinculo", "empregador", "codigo"),
@@ -252,6 +254,15 @@ Friend NotInheritable Class CnesConsultaGoogle
 
         If atual Is Nothing OrElse atual.Type = JTokenType.Null Then Return String.Empty
         Return atual.ToString().Trim()
+    End Function
+
+    Private Shared Function TextoNumeroConselho(profissional As JObject) As String
+        For Each nome In New String() {"numeroConselho", "numeroDoConselho", "numero_conselho", "conselho"}
+            Dim valor = TextoJson(profissional, nome)
+            If Not String.IsNullOrWhiteSpace(valor) Then Return valor
+        Next
+
+        Return TextoJson(profissional, "conselho", "numero")
     End Function
 
     Private Shared Function ExtrairContato(respostas As String) As String

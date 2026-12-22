@@ -55,7 +55,6 @@ Friend NotInheritable Class FormCNESConsultaOnline
     Friend WithEvents TabPage3 As TabPage
     Friend WithEvents btSalvarMovimento As Button
     Friend WithEvents GroupBox3 As GroupBox
-    Friend WithEvents GroupBox4 As GroupBox
     Friend WithEvents Label9 As Label
     Friend WithEvents NumericOutros As NumericUpDown
     Friend WithEvents Label10 As Label
@@ -84,6 +83,8 @@ Friend NotInheritable Class FormCNESConsultaOnline
     Friend WithEvents tbCPF As Label
     Friend WithEvents TabPage4 As TabPage
     Friend WithEvents historicoMovimentos As DataGridView
+    Friend WithEvents tbConselho As TextBox
+    Friend WithEvents Label12 As Label
     Private ReadOnly tabelasDados As New Dictionary(Of SecaoDados, TableLayoutPanel)
 
     Private Enum SecaoDados
@@ -1560,6 +1561,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
             movimento.DataInicio = DateTimePicker1.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             movimento.CboCodigo = codigoCboNovo
             movimento.CboDescricao = ObterDescricaoComboMovimentacao(ComboBox1)
+            movimento.NumeroConselho = tbConselho.Text.Trim()
             movimento.CargaHorariaSemanal = numericAMB.Value
             movimento.FormaContratoEstabelecimentoCodigo = ObterValorComboMovimentacao(cbFormaContratoEstab, String.Empty)
             movimento.FormaContratoEstabelecimentoDescricao = ObterDescricaoComboMovimentacao(cbFormaContratoEstab)
@@ -1675,6 +1677,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
     Private Sub PreencherCamposMovimentacao(movimento As CnesMovimentacao)
         mtbCPF.Text = FormatarCpfMovimentacao(movimento.Cpf)
         tbNome.Text = movimento.Nome
+        tbConselho.Text = If(movimento.NumeroConselho, String.Empty).Trim()
 
         Dim dataInicio As DateTime
         If DateTime.TryParse(movimento.DataInicio, CultureInfo.InvariantCulture,
@@ -1714,6 +1717,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
     Private Sub LimparCamposMovimentacao()
         mtbCPF.Clear()
         tbNome.Clear()
+        tbConselho.Clear()
         DateTimePicker1.Value = DateTime.Today
         LimparComboMovimentacao(cbEquipeAtual)
         LimparComboMovimentacao(cbNovaEquipe)
@@ -1890,12 +1894,12 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Dim DataGridViewCellStyle7 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim DataGridViewCellStyle8 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim DataGridViewCellStyle9 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle13 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle14 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle15 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim DataGridViewCellStyle10 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim DataGridViewCellStyle11 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim DataGridViewCellStyle12 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle13 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle14 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle15 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim resources As System.ComponentModel.ComponentResourceManager = New System.ComponentModel.ComponentResourceManager(GetType(FormCNESConsultaOnline))
         Me.atualizar = New System.Windows.Forms.Button()
         Me.filtros = New System.Windows.Forms.TextBox()
@@ -1918,14 +1922,10 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabControl2 = New System.Windows.Forms.TabControl()
         Me.TabPage1 = New System.Windows.Forms.TabPage()
         Me.TabPage2 = New System.Windows.Forms.TabPage()
-        Me.btBuscarMovimento = New System.Windows.Forms.Button()
-        Me.dgMovimentos = New System.Windows.Forms.DataGridView()
         Me.TabControl3 = New System.Windows.Forms.TabControl()
         Me.TabPage3 = New System.Windows.Forms.TabPage()
-        Me.TabPage4 = New System.Windows.Forms.TabPage()
         Me.btSalvarMovimento = New System.Windows.Forms.Button()
         Me.GroupBox3 = New System.Windows.Forms.GroupBox()
-        Me.GroupBox4 = New System.Windows.Forms.GroupBox()
         Me.Label9 = New System.Windows.Forms.Label()
         Me.NumericOutros = New System.Windows.Forms.NumericUpDown()
         Me.Label10 = New System.Windows.Forms.Label()
@@ -1952,7 +1952,12 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.Label2 = New System.Windows.Forms.Label()
         Me.mtbCPF = New System.Windows.Forms.MaskedTextBox()
         Me.tbCPF = New System.Windows.Forms.Label()
+        Me.TabPage4 = New System.Windows.Forms.TabPage()
         Me.historicoMovimentos = New System.Windows.Forms.DataGridView()
+        Me.btBuscarMovimento = New System.Windows.Forms.Button()
+        Me.dgMovimentos = New System.Windows.Forms.DataGridView()
+        Me.tbConselho = New System.Windows.Forms.TextBox()
+        Me.Label12 = New System.Windows.Forms.Label()
         CType(Me.lista, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.TabControl1.SuspendLayout()
         Me.TabPageIdentificacao.SuspendLayout()
@@ -1963,18 +1968,17 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabControl2.SuspendLayout()
         Me.TabPage1.SuspendLayout()
         Me.TabPage2.SuspendLayout()
-        CType(Me.dgMovimentos, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.TabControl3.SuspendLayout()
         Me.TabPage3.SuspendLayout()
-        Me.TabPage4.SuspendLayout()
         Me.GroupBox3.SuspendLayout()
-        Me.GroupBox4.SuspendLayout()
         CType(Me.NumericOutros, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.NumericHosp, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.numericAMB, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.GroupBox2.SuspendLayout()
         Me.GroupBox1.SuspendLayout()
+        Me.TabPage4.SuspendLayout()
         CType(Me.historicoMovimentos, System.ComponentModel.ISupportInitialize).BeginInit()
+        CType(Me.dgMovimentos, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.SuspendLayout()
         '
         'atualizar
@@ -2316,66 +2320,6 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabPage2.TabIndex = 1
         Me.TabPage2.Text = "Movimentação equipes"
         '
-        'btBuscarMovimento
-        '
-        Me.btBuscarMovimento.Location = New System.Drawing.Point(6, 6)
-        Me.btBuscarMovimento.Name = "btBuscarMovimento"
-        Me.btBuscarMovimento.Size = New System.Drawing.Size(116, 23)
-        Me.btBuscarMovimento.TabIndex = 57
-        Me.btBuscarMovimento.Text = "Buscar solicitações"
-        Me.btBuscarMovimento.UseVisualStyleBackColor = True
-        '
-        'dgMovimentos
-        '
-        Me.dgMovimentos.AllowUserToAddRows = False
-        Me.dgMovimentos.AllowUserToDeleteRows = False
-        Me.dgMovimentos.AllowUserToOrderColumns = True
-        Me.dgMovimentos.AllowUserToResizeRows = False
-        Me.dgMovimentos.Anchor = System.Windows.Forms.AnchorStyles.None
-        Me.dgMovimentos.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill
-        Me.dgMovimentos.BackgroundColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
-        Me.dgMovimentos.BorderStyle = System.Windows.Forms.BorderStyle.None
-        Me.dgMovimentos.ClipboardCopyMode = System.Windows.Forms.DataGridViewClipboardCopyMode.EnableWithoutHeaderText
-        DataGridViewCellStyle13.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle13.BackColor = System.Drawing.SystemColors.Control
-        DataGridViewCellStyle13.Font = New System.Drawing.Font("Microsoft Sans Serif", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        DataGridViewCellStyle13.ForeColor = System.Drawing.SystemColors.WindowText
-        DataGridViewCellStyle13.SelectionBackColor = System.Drawing.SystemColors.Highlight
-        DataGridViewCellStyle13.SelectionForeColor = System.Drawing.SystemColors.HighlightText
-        DataGridViewCellStyle13.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
-        Me.dgMovimentos.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle13
-        Me.dgMovimentos.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
-        Me.dgMovimentos.Cursor = System.Windows.Forms.Cursors.Arrow
-        DataGridViewCellStyle14.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle14.BackColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
-        DataGridViewCellStyle14.Font = New System.Drawing.Font("Calibri", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        DataGridViewCellStyle14.ForeColor = System.Drawing.Color.White
-        DataGridViewCellStyle14.SelectionBackColor = System.Drawing.Color.OrangeRed
-        DataGridViewCellStyle14.SelectionForeColor = System.Drawing.SystemColors.Window
-        DataGridViewCellStyle14.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
-        Me.dgMovimentos.DefaultCellStyle = DataGridViewCellStyle14
-        Me.dgMovimentos.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnF2
-        Me.dgMovimentos.Location = New System.Drawing.Point(6, 35)
-        Me.dgMovimentos.MultiSelect = False
-        Me.dgMovimentos.Name = "dgMovimentos"
-        Me.dgMovimentos.ReadOnly = True
-        Me.dgMovimentos.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.Sunken
-        DataGridViewCellStyle15.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle15.BackColor = System.Drawing.SystemColors.Control
-        DataGridViewCellStyle15.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!)
-        DataGridViewCellStyle15.ForeColor = System.Drawing.SystemColors.WindowText
-        DataGridViewCellStyle15.SelectionBackColor = System.Drawing.SystemColors.ControlDark
-        DataGridViewCellStyle15.SelectionForeColor = System.Drawing.SystemColors.HighlightText
-        DataGridViewCellStyle15.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
-        Me.dgMovimentos.RowHeadersDefaultCellStyle = DataGridViewCellStyle15
-        Me.dgMovimentos.RowHeadersWidth = 4
-        Me.dgMovimentos.RowHeadersWidthSizeMode = System.Windows.Forms.DataGridViewRowHeadersWidthSizeMode.DisableResizing
-        Me.dgMovimentos.ScrollBars = System.Windows.Forms.ScrollBars.Vertical
-        Me.dgMovimentos.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect
-        Me.dgMovimentos.Size = New System.Drawing.Size(754, 194)
-        Me.dgMovimentos.TabIndex = 58
-        Me.dgMovimentos.TabStop = False
-        '
         'TabControl3
         '
         Me.TabControl3.Controls.Add(Me.TabPage3)
@@ -2400,17 +2344,6 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabPage3.TabIndex = 0
         Me.TabPage3.Text = "Movimento"
         '
-        'TabPage4
-        '
-        Me.TabPage4.BackColor = System.Drawing.SystemColors.Control
-        Me.TabPage4.Controls.Add(Me.historicoMovimentos)
-        Me.TabPage4.Location = New System.Drawing.Point(4, 22)
-        Me.TabPage4.Name = "TabPage4"
-        Me.TabPage4.Padding = New System.Windows.Forms.Padding(3)
-        Me.TabPage4.Size = New System.Drawing.Size(746, 271)
-        Me.TabPage4.TabIndex = 1
-        Me.TabPage4.Text = "Histórico"
-        '
         'btSalvarMovimento
         '
         Me.btSalvarMovimento.Location = New System.Drawing.Point(619, 242)
@@ -2422,10 +2355,17 @@ Friend NotInheritable Class FormCNESConsultaOnline
         '
         'GroupBox3
         '
-        Me.GroupBox3.Controls.Add(Me.GroupBox4)
+        Me.GroupBox3.Controls.Add(Me.tbConselho)
+        Me.GroupBox3.Controls.Add(Me.Label12)
+        Me.GroupBox3.Controls.Add(Me.Label9)
+        Me.GroupBox3.Controls.Add(Me.NumericOutros)
         Me.GroupBox3.Controls.Add(Me.ComboBox1)
+        Me.GroupBox3.Controls.Add(Me.Label10)
         Me.GroupBox3.Controls.Add(Me.Label8)
+        Me.GroupBox3.Controls.Add(Me.NumericHosp)
         Me.GroupBox3.Controls.Add(Me.cbFormaContratoEstab)
+        Me.GroupBox3.Controls.Add(Me.Label11)
+        Me.GroupBox3.Controls.Add(Me.numericAMB)
         Me.GroupBox3.Controls.Add(Me.Label252)
         Me.GroupBox3.Controls.Add(Me.Label6)
         Me.GroupBox3.Controls.Add(Me.cbcbFormaContratoEmpreg)
@@ -2438,33 +2378,18 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.GroupBox3.TabStop = False
         Me.GroupBox3.Text = "Vinculo"
         '
-        'GroupBox4
-        '
-        Me.GroupBox4.Controls.Add(Me.Label9)
-        Me.GroupBox4.Controls.Add(Me.NumericOutros)
-        Me.GroupBox4.Controls.Add(Me.Label10)
-        Me.GroupBox4.Controls.Add(Me.NumericHosp)
-        Me.GroupBox4.Controls.Add(Me.Label11)
-        Me.GroupBox4.Controls.Add(Me.numericAMB)
-        Me.GroupBox4.Location = New System.Drawing.Point(6, 64)
-        Me.GroupBox4.Name = "GroupBox4"
-        Me.GroupBox4.Size = New System.Drawing.Size(298, 40)
-        Me.GroupBox4.TabIndex = 45
-        Me.GroupBox4.TabStop = False
-        Me.GroupBox4.Text = "Carga horaria"
-        '
         'Label9
         '
         Me.Label9.AutoSize = True
-        Me.Label9.Location = New System.Drawing.Point(195, 19)
+        Me.Label9.Location = New System.Drawing.Point(73, 65)
         Me.Label9.Name = "Label9"
-        Me.Label9.Size = New System.Drawing.Size(56, 13)
+        Me.Label9.Size = New System.Drawing.Size(38, 13)
         Me.Label9.TabIndex = 5
-        Me.Label9.Text = "CH Outros"
+        Me.Label9.Text = "Outros"
         '
         'NumericOutros
         '
-        Me.NumericOutros.Location = New System.Drawing.Point(257, 15)
+        Me.NumericOutros.Location = New System.Drawing.Point(76, 81)
         Me.NumericOutros.Name = "NumericOutros"
         Me.NumericOutros.Size = New System.Drawing.Size(33, 20)
         Me.NumericOutros.TabIndex = 2
@@ -2472,15 +2397,15 @@ Friend NotInheritable Class FormCNESConsultaOnline
         'Label10
         '
         Me.Label10.AutoSize = True
-        Me.Label10.Location = New System.Drawing.Point(100, 19)
+        Me.Label10.Location = New System.Drawing.Point(38, 65)
         Me.Label10.Name = "Label10"
-        Me.Label10.Size = New System.Drawing.Size(50, 13)
+        Me.Label10.Size = New System.Drawing.Size(32, 13)
         Me.Label10.TabIndex = 3
-        Me.Label10.Text = "CH Hosp"
+        Me.Label10.Text = "Hosp"
         '
         'NumericHosp
         '
-        Me.NumericHosp.Location = New System.Drawing.Point(156, 15)
+        Me.NumericHosp.Location = New System.Drawing.Point(41, 81)
         Me.NumericHosp.Name = "NumericHosp"
         Me.NumericHosp.Size = New System.Drawing.Size(33, 20)
         Me.NumericHosp.TabIndex = 1
@@ -2488,15 +2413,15 @@ Friend NotInheritable Class FormCNESConsultaOnline
         'Label11
         '
         Me.Label11.AutoSize = True
-        Me.Label11.Location = New System.Drawing.Point(8, 19)
+        Me.Label11.Location = New System.Drawing.Point(3, 65)
         Me.Label11.Name = "Label11"
-        Me.Label11.Size = New System.Drawing.Size(46, 13)
+        Me.Label11.Size = New System.Drawing.Size(28, 13)
         Me.Label11.TabIndex = 1
-        Me.Label11.Text = "CH Amb"
+        Me.Label11.Text = "Amb"
         '
         'numericAMB
         '
-        Me.numericAMB.Location = New System.Drawing.Point(61, 16)
+        Me.numericAMB.Location = New System.Drawing.Point(6, 81)
         Me.numericAMB.Name = "numericAMB"
         Me.numericAMB.Size = New System.Drawing.Size(33, 20)
         Me.numericAMB.TabIndex = 0
@@ -2682,6 +2607,17 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.tbCPF.TabIndex = 60
         Me.tbCPF.Text = "CPF"
         '
+        'TabPage4
+        '
+        Me.TabPage4.BackColor = System.Drawing.SystemColors.Control
+        Me.TabPage4.Controls.Add(Me.historicoMovimentos)
+        Me.TabPage4.Location = New System.Drawing.Point(4, 22)
+        Me.TabPage4.Name = "TabPage4"
+        Me.TabPage4.Padding = New System.Windows.Forms.Padding(3)
+        Me.TabPage4.Size = New System.Drawing.Size(746, 271)
+        Me.TabPage4.TabIndex = 1
+        Me.TabPage4.Text = "Histórico"
+        '
         'historicoMovimentos
         '
         Me.historicoMovimentos.AllowUserToAddRows = False
@@ -2733,6 +2669,83 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.historicoMovimentos.TabIndex = 60
         Me.historicoMovimentos.TabStop = False
         '
+        'btBuscarMovimento
+        '
+        Me.btBuscarMovimento.Location = New System.Drawing.Point(6, 6)
+        Me.btBuscarMovimento.Name = "btBuscarMovimento"
+        Me.btBuscarMovimento.Size = New System.Drawing.Size(116, 23)
+        Me.btBuscarMovimento.TabIndex = 57
+        Me.btBuscarMovimento.Text = "Buscar solicitações"
+        Me.btBuscarMovimento.UseVisualStyleBackColor = True
+        '
+        'dgMovimentos
+        '
+        Me.dgMovimentos.AllowUserToAddRows = False
+        Me.dgMovimentos.AllowUserToDeleteRows = False
+        Me.dgMovimentos.AllowUserToOrderColumns = True
+        Me.dgMovimentos.AllowUserToResizeRows = False
+        Me.dgMovimentos.Anchor = System.Windows.Forms.AnchorStyles.None
+        Me.dgMovimentos.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill
+        Me.dgMovimentos.BackgroundColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
+        Me.dgMovimentos.BorderStyle = System.Windows.Forms.BorderStyle.None
+        Me.dgMovimentos.ClipboardCopyMode = System.Windows.Forms.DataGridViewClipboardCopyMode.EnableWithoutHeaderText
+        DataGridViewCellStyle13.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle13.BackColor = System.Drawing.SystemColors.Control
+        DataGridViewCellStyle13.Font = New System.Drawing.Font("Microsoft Sans Serif", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle13.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle13.SelectionBackColor = System.Drawing.SystemColors.Highlight
+        DataGridViewCellStyle13.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        DataGridViewCellStyle13.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
+        Me.dgMovimentos.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle13
+        Me.dgMovimentos.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
+        Me.dgMovimentos.Cursor = System.Windows.Forms.Cursors.Arrow
+        DataGridViewCellStyle14.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle14.BackColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
+        DataGridViewCellStyle14.Font = New System.Drawing.Font("Calibri", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle14.ForeColor = System.Drawing.Color.White
+        DataGridViewCellStyle14.SelectionBackColor = System.Drawing.Color.OrangeRed
+        DataGridViewCellStyle14.SelectionForeColor = System.Drawing.SystemColors.Window
+        DataGridViewCellStyle14.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
+        Me.dgMovimentos.DefaultCellStyle = DataGridViewCellStyle14
+        Me.dgMovimentos.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnF2
+        Me.dgMovimentos.Location = New System.Drawing.Point(6, 35)
+        Me.dgMovimentos.MultiSelect = False
+        Me.dgMovimentos.Name = "dgMovimentos"
+        Me.dgMovimentos.ReadOnly = True
+        Me.dgMovimentos.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.Sunken
+        DataGridViewCellStyle15.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle15.BackColor = System.Drawing.SystemColors.Control
+        DataGridViewCellStyle15.Font = New System.Drawing.Font("Microsoft Sans Serif", 8.25!)
+        DataGridViewCellStyle15.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle15.SelectionBackColor = System.Drawing.SystemColors.ControlDark
+        DataGridViewCellStyle15.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        DataGridViewCellStyle15.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
+        Me.dgMovimentos.RowHeadersDefaultCellStyle = DataGridViewCellStyle15
+        Me.dgMovimentos.RowHeadersWidth = 4
+        Me.dgMovimentos.RowHeadersWidthSizeMode = System.Windows.Forms.DataGridViewRowHeadersWidthSizeMode.DisableResizing
+        Me.dgMovimentos.ScrollBars = System.Windows.Forms.ScrollBars.Vertical
+        Me.dgMovimentos.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect
+        Me.dgMovimentos.Size = New System.Drawing.Size(754, 194)
+        Me.dgMovimentos.TabIndex = 58
+        Me.dgMovimentos.TabStop = False
+        '
+        'tbConselho
+        '
+        Me.tbConselho.CharacterCasing = System.Windows.Forms.CharacterCasing.Upper
+        Me.tbConselho.Location = New System.Drawing.Point(115, 81)
+        Me.tbConselho.Name = "tbConselho"
+        Me.tbConselho.Size = New System.Drawing.Size(189, 20)
+        Me.tbConselho.TabIndex = 65
+        '
+        'Label12
+        '
+        Me.Label12.AutoSize = True
+        Me.Label12.Location = New System.Drawing.Point(112, 65)
+        Me.Label12.Name = "Label12"
+        Me.Label12.Size = New System.Drawing.Size(105, 13)
+        Me.Label12.TabIndex = 64
+        Me.Label12.Text = "Número de conselho"
+        '
         'FormCNESConsultaOnline
         '
         Me.ClientSize = New System.Drawing.Size(799, 599)
@@ -2753,14 +2766,10 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabPage1.ResumeLayout(False)
         Me.TabPage1.PerformLayout()
         Me.TabPage2.ResumeLayout(False)
-        CType(Me.dgMovimentos, System.ComponentModel.ISupportInitialize).EndInit()
         Me.TabControl3.ResumeLayout(False)
         Me.TabPage3.ResumeLayout(False)
-        Me.TabPage4.ResumeLayout(False)
         Me.GroupBox3.ResumeLayout(False)
         Me.GroupBox3.PerformLayout()
-        Me.GroupBox4.ResumeLayout(False)
-        Me.GroupBox4.PerformLayout()
         CType(Me.NumericOutros, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.NumericHosp, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.numericAMB, System.ComponentModel.ISupportInitialize).EndInit()
@@ -2768,7 +2777,9 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.GroupBox2.PerformLayout()
         Me.GroupBox1.ResumeLayout(False)
         Me.GroupBox1.PerformLayout()
+        Me.TabPage4.ResumeLayout(False)
         CType(Me.historicoMovimentos, System.ComponentModel.ISupportInitialize).EndInit()
+        CType(Me.dgMovimentos, System.ComponentModel.ISupportInitialize).EndInit()
         Me.ResumeLayout(False)
         Me.PerformLayout()
 

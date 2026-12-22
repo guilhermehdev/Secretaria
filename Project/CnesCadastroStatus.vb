@@ -85,17 +85,18 @@ Friend NotInheritable Class CnesCadastroStatusRepository
                     Using comando As New MySqlCommand(
                         "INSERT INTO movimentacoes_cnes (chave_movimentacao, protocolo, cpf, nome_profissional, " &
                         "data_registro, data_inicio, equipe_atual, ine_atual, cnes_atual, nova_equipe, novo_ine, " &
-                        "novo_cnes, cbo, descricao_cbo, carga_horaria, forma_contrato_estabelecimento, " &
+                        "novo_cnes, cbo, descricao_cbo, numero_conselho, carga_horaria, forma_contrato_estabelecimento, " &
                         "forma_contrato_empregador, detalhamento, json_original, status) " &
                         "VALUES (@chave, @protocolo, @cpf, @nome, @data_registro, @data_inicio, @equipe_atual, " &
-                        "@ine_atual, @cnes_atual, @nova_equipe, @novo_ine, @novo_cnes, @cbo, @descricao_cbo, " &
+                        "@ine_atual, @cnes_atual, @nova_equipe, @novo_ine, @novo_cnes, @cbo, @descricao_cbo, @numero_conselho, " &
                         "@carga_horaria, @forma_estabelecimento, @forma_empregador, @detalhamento, @json, 'PENDENTE') " &
                         "ON DUPLICATE KEY UPDATE " &
                         "protocolo = VALUES(protocolo), cpf = VALUES(cpf), nome_profissional = VALUES(nome_profissional), " &
                         "data_registro = VALUES(data_registro), data_inicio = VALUES(data_inicio), " &
                         "equipe_atual = VALUES(equipe_atual), ine_atual = VALUES(ine_atual), cnes_atual = VALUES(cnes_atual), " &
                         "nova_equipe = VALUES(nova_equipe), novo_ine = VALUES(novo_ine), novo_cnes = VALUES(novo_cnes), " &
-                        "cbo = VALUES(cbo), descricao_cbo = VALUES(descricao_cbo), carga_horaria = VALUES(carga_horaria), " &
+                        "cbo = VALUES(cbo), descricao_cbo = VALUES(descricao_cbo), numero_conselho = VALUES(numero_conselho), " &
+                        "carga_horaria = VALUES(carga_horaria), " &
                         "forma_contrato_estabelecimento = VALUES(forma_contrato_estabelecimento), " &
                         "forma_contrato_empregador = VALUES(forma_contrato_empregador), detalhamento = VALUES(detalhamento), " &
                         "json_original = VALUES(json_original), ultima_atualizacao = CURRENT_TIMESTAMP;", conexao, transacao)
@@ -113,6 +114,7 @@ Friend NotInheritable Class CnesCadastroStatusRepository
                         comando.Parameters.AddWithValue("@novo_cnes", item.NovaEquipeCnes)
                         comando.Parameters.AddWithValue("@cbo", item.CboCodigo)
                         comando.Parameters.AddWithValue("@descricao_cbo", item.CboDescricao)
+                        comando.Parameters.AddWithValue("@numero_conselho", item.NumeroConselho)
                         comando.Parameters.AddWithValue("@carga_horaria", item.CargaHorariaSemanal)
                         comando.Parameters.AddWithValue("@forma_estabelecimento",
                                                         MontarCodigoDescricao(item.FormaContratoEstabelecimentoCodigo,
@@ -296,7 +298,7 @@ Friend NotInheritable Class CnesCadastroStatusRepository
                     "UPDATE movimentacoes_cnes SET cpf = @cpf, nome_profissional = @nome, data_inicio = @data_inicio, " &
                     "equipe_atual = @equipe_atual, ine_atual = @ine_atual, cnes_atual = @cnes_atual, " &
                     "nova_equipe = @nova_equipe, novo_ine = @novo_ine, novo_cnes = @novo_cnes, " &
-                    "cbo = @cbo, descricao_cbo = @descricao_cbo, carga_horaria = @carga_horaria, " &
+                    "cbo = @cbo, descricao_cbo = @descricao_cbo, numero_conselho = @numero_conselho, carga_horaria = @carga_horaria, " &
                     "forma_contrato_estabelecimento = @forma_estabelecimento, " &
                     "forma_contrato_empregador = @forma_empregador, detalhamento = @detalhamento, " &
                     "status = 'CONCLUIDO', usuario_atualizacao = @usuario, data_conclusao = CURRENT_TIMESTAMP, " &
@@ -333,7 +335,8 @@ Friend NotInheritable Class CnesCadastroStatusRepository
             "data_registro DATETIME NULL, data_inicio DATE NULL, " &
             "equipe_atual VARCHAR(180) NULL, ine_atual VARCHAR(20) NULL, cnes_atual VARCHAR(20) NULL, " &
             "nova_equipe VARCHAR(180) NULL, novo_ine VARCHAR(20) NULL, novo_cnes VARCHAR(20) NULL, " &
-            "cbo VARCHAR(10) NULL, descricao_cbo VARCHAR(180) NULL, carga_horaria DECIMAL(6,2) NULL, " &
+            "cbo VARCHAR(10) NULL, descricao_cbo VARCHAR(180) NULL, numero_conselho VARCHAR(180) NULL, " &
+            "carga_horaria DECIMAL(6,2) NULL, " &
             "forma_contrato_estabelecimento VARCHAR(180) NULL, forma_contrato_empregador VARCHAR(180) NULL, " &
             "detalhamento VARCHAR(180) NULL, json_original LONGTEXT NULL, " &
             "status VARCHAR(20) NOT NULL DEFAULT 'PENDENTE', " &
@@ -356,6 +359,19 @@ Friend NotInheritable Class CnesCadastroStatusRepository
                 comando.ExecuteNonQuery()
             End Using
         Next
+
+        Using verifica As New MySqlCommand(
+            "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() " &
+            "AND table_name = 'movimentacoes_cnes' AND column_name = 'numero_conselho';",
+            conexao, transacao)
+            If Convert.ToInt64(verifica.ExecuteScalar()) = 0 Then
+                Using altera As New MySqlCommand(
+                    "ALTER TABLE movimentacoes_cnes ADD COLUMN numero_conselho VARCHAR(180) NULL AFTER descricao_cbo;",
+                    conexao, transacao)
+                    altera.ExecuteNonQuery()
+                End Using
+            End If
+        End Using
     End Sub
 
     Private Shared Sub GarantirEstruturaExclusoesMovimentacoes(conexao As MySqlConnection,
@@ -402,6 +418,7 @@ Friend NotInheritable Class CnesCadastroStatusRepository
         comando.Parameters.AddWithValue("@novo_cnes", movimento.NovaEquipeCnes)
         comando.Parameters.AddWithValue("@cbo", movimento.CboCodigo)
         comando.Parameters.AddWithValue("@descricao_cbo", movimento.CboDescricao)
+        comando.Parameters.AddWithValue("@numero_conselho", movimento.NumeroConselho)
         comando.Parameters.AddWithValue("@carga_horaria", movimento.CargaHorariaSemanal)
         comando.Parameters.AddWithValue("@forma_estabelecimento",
                                         MontarCodigoDescricao(movimento.FormaContratoEstabelecimentoCodigo,
