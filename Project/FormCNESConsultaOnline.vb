@@ -19,6 +19,10 @@ Friend NotInheritable Class FormCNESConsultaOnline
     Private movimentacoes As New List(Of CnesMovimentacao)
     Private statusPorProtocolo As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
     Private statusPorMovimentacao As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+    Private ReadOnly descricoesEstabelecimento As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+    Private ReadOnly descricoesEmpregador As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+    Private ReadOnly descricoesDetalhamento As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+    Private ReadOnly descricoesCboProfissionais As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
     Private atualizandoStatus As Boolean
     Private Shared ReadOnly StatusDisponiveis() As String = {
         "PENDENTE", "CONCLUIDO", "CANCELADO", "EXCLUIDO"
@@ -197,6 +201,10 @@ Friend NotInheritable Class FormCNESConsultaOnline
     Private Sub GradeSelectionChanged(sender As Object, e As EventArgs)
         Dim g = TryCast(sender, DataGridView)
         If g Is Nothing OrElse g.CurrentCell Is Nothing Then Return
+
+        ' A seleção no histórico não deve apagar o detalhe que já está aberto.
+        ' O carregamento do registro continua sendo feito pelo CellClick.
+        If ReferenceEquals(g, historico) Then Return
 
         Dim coluna = g.CurrentCell.OwningColumn
         If coluna IsNot Nothing AndAlso (coluna.Name = "colStatus" OrElse coluna.Name = "colExcluir") Then Return
@@ -453,9 +461,130 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Next
 
         For Each prof In detalhe.Profissionais
-            profissionais.Rows.Add(prof.Cast(Of Object)().ToArray())
+            profissionais.Rows.Add(FormatarProfissionalParaGrid(prof))
         Next
     End Sub
+
+    Private Function FormatarProfissionalParaGrid(profissional As String()) As Object()
+        Dim valores = profissional.Cast(Of Object)().ToArray()
+        If profissional.Length < 8 Then Return valores
+
+        Dim codigoEstabelecimento = profissional(5).Trim()
+        Dim codigoEmpregador = profissional(6).Trim()
+        Dim codigoDetalhamento = profissional(7).Trim()
+
+        valores(2) = ObterDescricaoCboProfissional(profissional(2))
+        valores(5) = ObterDescricaoEstabelecimento(codigoEstabelecimento)
+        valores(6) = ObterDescricaoEmpregador(codigoEstabelecimento, codigoEmpregador)
+        valores(7) = ObterDescricaoDetalhamento(codigoEstabelecimento, codigoEmpregador, codigoDetalhamento)
+        Return valores
+    End Function
+
+    Private Function ObterDescricaoCboProfissional(valor As String) As String
+        Dim original = If(valor, String.Empty).Trim()
+        Dim correspondencia = Regex.Match(original, "^\d+")
+        If Not correspondencia.Success Then Return original
+
+        Dim codigo = correspondencia.Value
+        If descricoesCboProfissionais.ContainsKey(codigo) Then Return descricoesCboProfissionais(codigo)
+
+        Try
+            Dim tabela = CnesFirebird.ConsultarCBOS()
+            For Each linha As DataRow In tabela.Rows
+                Dim codigoLinha = Convert.ToString(linha("COD_CBO")).Trim()
+                If codigoLinha.Equals(codigo, StringComparison.OrdinalIgnoreCase) Then
+                    Dim descricao = Convert.ToString(linha("DESCRICAO")).Trim()
+                    descricoesCboProfissionais(codigo) = descricao
+                    Return If(String.IsNullOrWhiteSpace(descricao), original, descricao)
+                End If
+            Next
+        Catch
+            ' Mantém o código se o Firebird estiver indisponível.
+        End Try
+
+        Return original
+    End Function
+
+    Private Function ObterDescricaoEstabelecimento(codigo As String) As String
+        Dim chave = If(codigo, String.Empty).Trim()
+        If String.IsNullOrWhiteSpace(chave) Then Return chave
+        If descricoesEstabelecimento.ContainsKey(chave) Then Return descricoesEstabelecimento(chave)
+
+        Try
+            Dim tabela = CnesFirebird.ConsultarFormasContratacaoEstabelecimento()
+            For Each linha As DataRow In tabela.Rows
+                If CodigosVinculoIguais(Convert.ToString(linha("CODIGO")), chave) Then
+                    Dim descricao = Convert.ToString(linha("DESCRICAO")).Trim()
+                    descricoesEstabelecimento(chave) = descricao
+                    Return If(String.IsNullOrWhiteSpace(descricao), chave, descricao)
+                End If
+            Next
+        Catch
+            ' Mantém o código se o Firebird estiver indisponível.
+        End Try
+
+        Return chave
+    End Function
+
+    Private Function ObterDescricaoEmpregador(codigoEstabelecimento As String, codigo As String) As String
+        Dim estabelecimento = If(codigoEstabelecimento, String.Empty).Trim()
+        Dim empregador = If(codigo, String.Empty).Trim()
+        Dim chave = estabelecimento & "|" & empregador
+        If String.IsNullOrWhiteSpace(empregador) Then Return empregador
+        If descricoesEmpregador.ContainsKey(chave) Then Return descricoesEmpregador(chave)
+
+        Try
+            Dim tabela = CnesFirebird.ConsultarFormasContratacaoEmpregador(estabelecimento)
+            For Each linha As DataRow In tabela.Rows
+                If CodigosVinculoIguais(Convert.ToString(linha("CODIGO")), empregador) Then
+                    Dim descricao = Convert.ToString(linha("DESCRICAO")).Trim()
+                    descricoesEmpregador(chave) = descricao
+                    Return If(String.IsNullOrWhiteSpace(descricao), empregador, descricao)
+                End If
+            Next
+        Catch
+        End Try
+
+        Return empregador
+    End Function
+
+    Private Function ObterDescricaoDetalhamento(codigoEstabelecimento As String,
+                                                 codigoEmpregador As String,
+                                                 codigo As String) As String
+        Dim estabelecimento = If(codigoEstabelecimento, String.Empty).Trim()
+        Dim empregador = If(codigoEmpregador, String.Empty).Trim()
+        Dim detalhamento = If(codigo, String.Empty).Trim()
+        Dim chave = estabelecimento & "|" & empregador & "|" & detalhamento
+        If String.IsNullOrWhiteSpace(detalhamento) Then Return detalhamento
+        If descricoesDetalhamento.ContainsKey(chave) Then Return descricoesDetalhamento(chave)
+
+        Try
+            Dim tabela = CnesFirebird.ConsultarDetalhamentosVinculo(estabelecimento, empregador)
+            Dim codigoCompleto = SomenteDigitosVinculo(estabelecimento).PadLeft(2, "0"c) &
+                                 SomenteDigitosVinculo(empregador).PadLeft(2, "0"c) &
+                                 SomenteDigitosVinculo(detalhamento).PadLeft(2, "0"c)
+            For Each linha As DataRow In tabela.Rows
+                Dim codigoLinha = Convert.ToString(linha("CODIGO")).Trim()
+                If CodigosVinculoIguais(codigoLinha, detalhamento) OrElse codigoLinha = codigoCompleto Then
+                    Dim descricao = Convert.ToString(linha("DESCRICAO")).Trim()
+                    descricoesDetalhamento(chave) = descricao
+                    Return If(String.IsNullOrWhiteSpace(descricao), detalhamento, descricao)
+                End If
+            Next
+        Catch
+        End Try
+
+        Return detalhamento
+    End Function
+
+    Private Shared Function CodigosVinculoIguais(primeiro As String, segundo As String) As Boolean
+        Return SomenteDigitosVinculo(primeiro).PadLeft(2, "0"c).Equals(
+            SomenteDigitosVinculo(segundo).PadLeft(2, "0"c), StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    Private Shared Function SomenteDigitosVinculo(valor As String) As String
+        Return New String(If(valor, String.Empty).Where(AddressOf Char.IsDigit).ToArray())
+    End Function
 
     Private Sub PreencherIdentificacao(item As CnesSolicitacao,
                                        detalhe As CnesDetalhe,
@@ -1926,15 +2055,17 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.TabPage3 = New System.Windows.Forms.TabPage()
         Me.btSalvarMovimento = New System.Windows.Forms.Button()
         Me.GroupBox3 = New System.Windows.Forms.GroupBox()
+        Me.tbConselho = New System.Windows.Forms.TextBox()
+        Me.Label12 = New System.Windows.Forms.Label()
         Me.Label9 = New System.Windows.Forms.Label()
         Me.NumericOutros = New System.Windows.Forms.NumericUpDown()
+        Me.ComboBox1 = New System.Windows.Forms.ComboBox()
         Me.Label10 = New System.Windows.Forms.Label()
+        Me.Label8 = New System.Windows.Forms.Label()
         Me.NumericHosp = New System.Windows.Forms.NumericUpDown()
+        Me.cbFormaContratoEstab = New System.Windows.Forms.ComboBox()
         Me.Label11 = New System.Windows.Forms.Label()
         Me.numericAMB = New System.Windows.Forms.NumericUpDown()
-        Me.ComboBox1 = New System.Windows.Forms.ComboBox()
-        Me.Label8 = New System.Windows.Forms.Label()
-        Me.cbFormaContratoEstab = New System.Windows.Forms.ComboBox()
         Me.Label252 = New System.Windows.Forms.Label()
         Me.Label6 = New System.Windows.Forms.Label()
         Me.cbcbFormaContratoEmpreg = New System.Windows.Forms.ComboBox()
@@ -1956,8 +2087,6 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.historicoMovimentos = New System.Windows.Forms.DataGridView()
         Me.btBuscarMovimento = New System.Windows.Forms.Button()
         Me.dgMovimentos = New System.Windows.Forms.DataGridView()
-        Me.tbConselho = New System.Windows.Forms.TextBox()
-        Me.Label12 = New System.Windows.Forms.Label()
         CType(Me.lista, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.TabControl1.SuspendLayout()
         Me.TabPageIdentificacao.SuspendLayout()
@@ -2168,7 +2297,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.profissionais.AllowUserToResizeRows = False
         Me.profissionais.Anchor = CType(((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Bottom) _
             Or System.Windows.Forms.AnchorStyles.Left), System.Windows.Forms.AnchorStyles)
-        Me.profissionais.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill
+        Me.profissionais.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.DisplayedCells
         Me.profissionais.BackgroundColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
         Me.profissionais.BorderStyle = System.Windows.Forms.BorderStyle.None
         Me.profissionais.ClipboardCopyMode = System.Windows.Forms.DataGridViewClipboardCopyMode.EnableWithoutHeaderText
@@ -2181,7 +2310,7 @@ Friend NotInheritable Class FormCNESConsultaOnline
         DataGridViewCellStyle4.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
         Me.profissionais.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle4
         Me.profissionais.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
-        Me.profissionais.Cursor = System.Windows.Forms.Cursors.Hand
+        Me.profissionais.Cursor = System.Windows.Forms.Cursors.Arrow
         DataGridViewCellStyle5.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
         DataGridViewCellStyle5.BackColor = System.Drawing.Color.FromArgb(CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer), CType(CType(64, Byte), Integer))
         DataGridViewCellStyle5.Font = New System.Drawing.Font("Calibri", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
@@ -2194,7 +2323,6 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.profissionais.Location = New System.Drawing.Point(0, 2)
         Me.profissionais.MultiSelect = False
         Me.profissionais.Name = "profissionais"
-        Me.profissionais.ReadOnly = True
         Me.profissionais.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.Sunken
         DataGridViewCellStyle6.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
         DataGridViewCellStyle6.BackColor = System.Drawing.SystemColors.Control
@@ -2206,9 +2334,8 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.profissionais.RowHeadersDefaultCellStyle = DataGridViewCellStyle6
         Me.profissionais.RowHeadersWidth = 4
         Me.profissionais.RowHeadersWidthSizeMode = System.Windows.Forms.DataGridViewRowHeadersWidthSizeMode.DisableResizing
-        Me.profissionais.ScrollBars = System.Windows.Forms.ScrollBars.Vertical
         Me.profissionais.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect
-        Me.profissionais.Size = New System.Drawing.Size(1052, 277)
+        Me.profissionais.Size = New System.Drawing.Size(751, 277)
         Me.profissionais.TabIndex = 57
         Me.profissionais.TabStop = False
         '
@@ -2378,6 +2505,23 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.GroupBox3.TabStop = False
         Me.GroupBox3.Text = "Vinculo"
         '
+        'tbConselho
+        '
+        Me.tbConselho.CharacterCasing = System.Windows.Forms.CharacterCasing.Upper
+        Me.tbConselho.Location = New System.Drawing.Point(115, 81)
+        Me.tbConselho.Name = "tbConselho"
+        Me.tbConselho.Size = New System.Drawing.Size(189, 20)
+        Me.tbConselho.TabIndex = 65
+        '
+        'Label12
+        '
+        Me.Label12.AutoSize = True
+        Me.Label12.Location = New System.Drawing.Point(112, 65)
+        Me.Label12.Name = "Label12"
+        Me.Label12.Size = New System.Drawing.Size(105, 13)
+        Me.Label12.TabIndex = 64
+        Me.Label12.Text = "Número de conselho"
+        '
         'Label9
         '
         Me.Label9.AutoSize = True
@@ -2394,6 +2538,14 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.NumericOutros.Size = New System.Drawing.Size(33, 20)
         Me.NumericOutros.TabIndex = 2
         '
+        'ComboBox1
+        '
+        Me.ComboBox1.FormattingEnabled = True
+        Me.ComboBox1.Location = New System.Drawing.Point(6, 41)
+        Me.ComboBox1.Name = "ComboBox1"
+        Me.ComboBox1.Size = New System.Drawing.Size(298, 21)
+        Me.ComboBox1.TabIndex = 43
+        '
         'Label10
         '
         Me.Label10.AutoSize = True
@@ -2403,12 +2555,29 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.Label10.TabIndex = 3
         Me.Label10.Text = "Hosp"
         '
+        'Label8
+        '
+        Me.Label8.AutoSize = True
+        Me.Label8.Location = New System.Drawing.Point(6, 25)
+        Me.Label8.Name = "Label8"
+        Me.Label8.Size = New System.Drawing.Size(29, 13)
+        Me.Label8.TabIndex = 44
+        Me.Label8.Text = "CBO"
+        '
         'NumericHosp
         '
         Me.NumericHosp.Location = New System.Drawing.Point(41, 81)
         Me.NumericHosp.Name = "NumericHosp"
         Me.NumericHosp.Size = New System.Drawing.Size(33, 20)
         Me.NumericHosp.TabIndex = 1
+        '
+        'cbFormaContratoEstab
+        '
+        Me.cbFormaContratoEstab.FormattingEnabled = True
+        Me.cbFormaContratoEstab.Location = New System.Drawing.Point(6, 123)
+        Me.cbFormaContratoEstab.Name = "cbFormaContratoEstab"
+        Me.cbFormaContratoEstab.Size = New System.Drawing.Size(298, 21)
+        Me.cbFormaContratoEstab.TabIndex = 37
         '
         'Label11
         '
@@ -2425,31 +2594,6 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.numericAMB.Name = "numericAMB"
         Me.numericAMB.Size = New System.Drawing.Size(33, 20)
         Me.numericAMB.TabIndex = 0
-        '
-        'ComboBox1
-        '
-        Me.ComboBox1.FormattingEnabled = True
-        Me.ComboBox1.Location = New System.Drawing.Point(6, 41)
-        Me.ComboBox1.Name = "ComboBox1"
-        Me.ComboBox1.Size = New System.Drawing.Size(298, 21)
-        Me.ComboBox1.TabIndex = 43
-        '
-        'Label8
-        '
-        Me.Label8.AutoSize = True
-        Me.Label8.Location = New System.Drawing.Point(6, 25)
-        Me.Label8.Name = "Label8"
-        Me.Label8.Size = New System.Drawing.Size(29, 13)
-        Me.Label8.TabIndex = 44
-        Me.Label8.Text = "CBO"
-        '
-        'cbFormaContratoEstab
-        '
-        Me.cbFormaContratoEstab.FormattingEnabled = True
-        Me.cbFormaContratoEstab.Location = New System.Drawing.Point(6, 123)
-        Me.cbFormaContratoEstab.Name = "cbFormaContratoEstab"
-        Me.cbFormaContratoEstab.Size = New System.Drawing.Size(298, 21)
-        Me.cbFormaContratoEstab.TabIndex = 37
         '
         'Label252
         '
@@ -2728,23 +2872,6 @@ Friend NotInheritable Class FormCNESConsultaOnline
         Me.dgMovimentos.Size = New System.Drawing.Size(754, 194)
         Me.dgMovimentos.TabIndex = 58
         Me.dgMovimentos.TabStop = False
-        '
-        'tbConselho
-        '
-        Me.tbConselho.CharacterCasing = System.Windows.Forms.CharacterCasing.Upper
-        Me.tbConselho.Location = New System.Drawing.Point(115, 81)
-        Me.tbConselho.Name = "tbConselho"
-        Me.tbConselho.Size = New System.Drawing.Size(189, 20)
-        Me.tbConselho.TabIndex = 65
-        '
-        'Label12
-        '
-        Me.Label12.AutoSize = True
-        Me.Label12.Location = New System.Drawing.Point(112, 65)
-        Me.Label12.Name = "Label12"
-        Me.Label12.Size = New System.Drawing.Size(105, 13)
-        Me.Label12.TabIndex = 64
-        Me.Label12.Text = "Número de conselho"
         '
         'FormCNESConsultaOnline
         '
