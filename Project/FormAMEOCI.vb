@@ -1211,14 +1211,13 @@ Public Class FormAMEOCI
         lbStatusCads.Text = $"{dgOCIcadastradas.Rows.Count} registros"
     End Sub
     Public Function loadAPACdisp()
-        Dim apacDisp = FormAMEmain.getDataset("SELECT count(num_apac) AS apacs FROM oci WHERE status='DISP'").Rows(0).Item("apacs")
-        If apacDisp = 0 Then
-            btNovonumeroAPAC.Enabled = False
-            Return "0 restante(s)"
-        Else
-            ' btNovonumeroAPAC.Enabled = True
-            Return apacDisp & " restante(s)"
-        End If
+        Dim apacDisp As Integer = Convert.ToInt32(FormAMEmain.getDataset("SELECT count(num_apac) AS apacs FROM oci WHERE status='DISP'").Rows(0).Item("apacs"))
+
+        ' O texto e o estado do botão precisam ser atualizados juntos. Depois de
+        ' reservar uma APAC, ainda pode haver outra disponível para a próxima
+        ' numeração; nesse caso o botão não deve permanecer desabilitado.
+        btNovonumeroAPAC.Enabled = apacDisp > 0
+        Return apacDisp & " restante(s)"
     End Function
     Public Sub LimparData()
         dtpSearchData.Format = DateTimePickerFormat.Custom
@@ -3197,7 +3196,6 @@ ORDER BY procedimentos_secundarios.id")
     Private Sub btNovonumeroAPAC_Click(sender As Object, e As EventArgs) Handles btNovonumeroAPAC.Click
         txtNumApac.Text = GetAndLockNextApac()
         dtValidadeIni.Focus()
-        btNovonumeroAPAC.Enabled = False
         lbRestanteAPAC.Text = loadAPACdisp()
     End Sub
 
