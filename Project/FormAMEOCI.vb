@@ -1226,7 +1226,7 @@ Public Class FormAMEOCI
     End Sub
 
     Public Sub loadComp(combobox As ComboBox)
-        Dim comboComp = FormAMEmain.getDataset("SELECT MAX(id) AS id, compet FROM oci WHERE compet IS NOT NULL AND compet <> '' GROUP BY compet ORDER BY MAX(data) DESC")
+        Dim comboComp = FormAMEmain.getDataset("SELECT MAX(id) AS id, compet FROM oci WHERE compet IS NOT NULL AND compet <> '' GROUP BY compet ORDER BY MAX(id) DESC")
         Dim dtFinal As DataTable = comboComp.Clone()
 
         ' Adiciona o item TODOS como primeira linha
@@ -3453,13 +3453,8 @@ ORDER BY procedimentos_secundarios.id")
     Private Sub searchByDate()
         Try
             dtpSearchData.CustomFormat = "dd/MM/yyyy"
-            FormAMEOCINumAPAC.loadNUMAPAC(
-                datagridview:=dgOCIcadastradas,
-                status:="CONC",
-                dataOci:=dtpSearchData.Value.Date,
-                order:="data_lanc DESC",
-                medico:=ObterMedicoHistorico(),
-                labelCount:=lbStatusCads)
+            FormAMEOCINumAPAC.loadNUMAPAC(datagridview:=dgOCIcadastradas, status:="CONC", dataOci:=dtpSearchData.Value.Date,
+                order:="data_lanc DESC", medico:=ObterMedicoHistorico(), labelCount:=lbStatusCads)
             ckbSearchTodos.Checked = False
 
         Catch ex As Exception
