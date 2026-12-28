@@ -10,7 +10,9 @@ Public Class GoogleDriveUploader
         Try
             Dim credential As GoogleCredential
             Using stream = New FileStream(credenciaisPath, FileMode.Open, FileAccess.Read)
-                credential = GoogleCredential.FromStream(stream).CreateScoped(DriveService.ScopeConstants.DriveFile)
+                credential = CredentialFactory.FromStream(Of ServiceAccountCredential)(stream).
+                    ToGoogleCredential().
+                    CreateScoped(DriveService.ScopeConstants.DriveFile)
             End Using
 
             Dim service = New DriveService(New BaseClientService.Initializer() With {

@@ -88,7 +88,7 @@
     <Prefer32Bit>false</Prefer32Bit>
   </PropertyGroup>
   <PropertyGroup>
-    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
   </PropertyGroup>
   <PropertyGroup>
     <ManifestCertificateThumbprint>833C46990D67DF408AF2DBD7F647AEC294CBA3D0</ManifestCertificateThumbprint>
