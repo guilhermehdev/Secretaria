@@ -55,7 +55,25 @@ Public Class OCI
         End If
 
         Dim texto = valor.ToString().Trim()
-        Return texto = "1" OrElse texto.Equals("S", StringComparison.OrdinalIgnoreCase) OrElse texto.Equals("SIM", StringComparison.OrdinalIgnoreCase)
+
+        ' MySQL pode devolver o TINYINT(1) como "1", "True" ou como um
+        ' valor numérico convertido para Boolean, dependendo do provider e da
+        ' consulta. Todos esses formatos representam a mesma opção da OCI.
+        If texto = "1" OrElse texto.Equals("S", StringComparison.OrdinalIgnoreCase) OrElse texto.Equals("SIM", StringComparison.OrdinalIgnoreCase) Then
+            Return True
+        End If
+
+        Dim numero As Integer
+        If Integer.TryParse(texto, numero) Then
+            Return numero <> 0
+        End If
+
+        Dim booleano As Boolean
+        If Boolean.TryParse(texto, booleano) Then
+            Return booleano
+        End If
+
+        Return False
     End Function
 
     Private Function ValidarOCI(oci As DataTable) As List(Of String)
